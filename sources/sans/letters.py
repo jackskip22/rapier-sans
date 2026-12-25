@@ -3,6 +3,7 @@ from unicodedata import normalize
 from mono.flow import flow
 from mono.letters import Pen, draw, stroke
 from mono.rules import EMPTY
+from .space import sides
 
 CAP, LOW, DEEP, OVER, WAIST = 710, 530, -152, 6, 370
 HIGH_, LOW_ = CAP + 8, -8
@@ -289,6 +290,8 @@ def shaped(c, w, ink=0, air=0):
     return (P, wide) if 0x2190 <= ord(c) <= 0x21ff else (shifted(P, air), wide + 2 * air)
 
 def letter(c, w):
+    P, wide = bare(c, w); l, r = sides(c, w); return (shifted(P, l), wide + l + r) if l or r else (P, wide)
+def bare(c, w):
     V, B, q, k = hand(c, w); own = V / k, B, q, k; z = lambda a, b: a + (b - a) * q
     if c in G:
         f, left, right = G[c]; s = Pen(w, LOOK, own); f(s, z, c); P = wider(s.P, k); lo, hi = size(P); return shifted(P, z(*left) - lo), z(*left) + hi - lo + z(*right)

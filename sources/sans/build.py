@@ -12,7 +12,7 @@ from fontTools.otlLib.builder import buildStatTable
 from fontTools.varLib import build as merge, instancer
 from fontTools.ttLib import TTFont
 from mono.files import cut, otf, ranges
-from .kern import pairs
+from .kern import pairs, rules
 from .letters import letter, shaped
 from .rules import BETWEEN, EDGES, EM, EMPTY, FAMILY, GRADES, LINE, MASTERS, NEAR, SIZES, SMALL, SPARE, STEPS, STRIKE, TALL, UNDER, VERSION, WEIGHTS, WIDER, characters
 
@@ -65,7 +65,7 @@ def masters():
         fb.setupHorizontalMetrics({n: (wide[n], g.xMin if g.numberOfContours else 0) for n, g in made.items()}); fb.setupHorizontalHeader(ascent=LINE[0], descent=LINE[1]); titled(fb, WEIGHTS.get(weight, 'Black'))
         fb.setupOS2(version=4, sTypoAscender=LINE[0], sTypoDescender=LINE[1], sTypoLineGap=0, usWinAscent=SPARE[0], usWinDescent=SPARE[1], usWeightClass=weight, fsType=0, sxHeight=SMALL, sCapHeight=TALL, yStrikeoutPosition=STRIKE[0], yStrikeoutSize=STRIKE[1], fsSelection=0xC0)
         fb.setupPost(underlinePosition=UNDER[0], underlineThickness=UNDER[1]); fb.updateHead(fontRevision=float(VERSION), created=3880864800, modified=3880864800)
-        addOpenTypeFeaturesFromString(fb.font, 'feature kern {\n' + '\n'.join(f'pos {names[ord(a)]} {names[ord(b)]} {kern[i][a, b]};' for a, b in used) + '\n} kern;'); yield (weight, size, grade), fb.font
+        addOpenTypeFeaturesFromString(fb.font, rules(kern[i], used, names)); yield (weight, size, grade), fb.font
 
 def fixed(font, weight, style):
     out = instancer.instantiateVariableFont(font, {'wght': weight, 'opsz': 14, 'GRAD': 0}, inplace=False, overlap=instancer.OverlapMode.KEEP_AND_SET_FLAGS)
