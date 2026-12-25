@@ -1,14 +1,15 @@
 from math import cos, hypot, radians, sin, tan
 from unicodedata import normalize
 from mono.flow import flow
-from mono.letters import Pen, draw
+from mono.letters import Pen, draw, stroke
 from mono.rules import EMPTY
 
 CAP, LOW, DEEP, OVER, WAIST = 710, 530, -152, 6, 370
 HIGH_, LOW_ = CAP + 8, -8
-O_LOW, O_CAP, BOWL, ARCH = 488, 652, 488, 440
+O_LOW, O_CAP, BOWL = 488, 652, 488
 ELBOW, STOP, ROUND = (112, 122), 160, .6
 PACE = LOW / O_LOW
+ARCH, TALL = .5523, 737
 UP, FALL = 79, 101
 turn = lambda n: tan(radians(11 * n))
 TILT = turn(2)
@@ -42,18 +43,21 @@ def till(c, y):
     return split(c, lo)
 def oval(l, r, lo, hi, k=ROUND): m, y = (l + r) / 2, (lo + hi) / 2; q = lambda x, t: quarter((x, y), (m, t), k); return [q(r, hi), back(q(l, hi)), q(l, lo), back(q(r, lo))]
 def shut(s, sides): out, into = sides; into = [back(c) for c in into[::-1]]; s.put([*out, [out[-1][-1], into[0][0]], *into, [into[-1][-1], out[0][0]]])
-def whole(s, l, r, lo, hi, k=ROUND): s.put(oval(l, r, lo, hi, k)); s.put(oval(l + s.V, r - s.V, lo + s.B, hi - s.B, k), True)
-def bitten(s, l, r, lo, hi, up, down, k=ROUND):
+def whole(s, l, r, lo, hi, k=None): k = k or s.round; s.put(oval(l, r, lo, hi, k)); s.put(oval(l + s.V, r - s.V, lo + s.B, hi - s.B, k), True)
+def bitten(s, l, r, lo, hi, up, down, k=None):
+    k = k or s.round
     sides = []
     for o in (oval(l, r, lo, hi, k), oval(l + s.V, r - s.V, lo + s.B, hi - s.B, k)):
         first = [till(o[0], up)[1]] if up > o[0][0][1] else [till(o[3], up)[1], o[0]]; sides.append([*first, o[1], o[2], o[3] if down is None else till(o[3], down)[0]])
     shut(s, sides)
-def lobe(s, l, r, lo, hi, m, k=ROUND):
+def lobe(s, l, r, lo, hi, m, k=None):
+    k = k or s.round
     V, B = s.V, s.B; y = (lo + hi) / 2; q = lambda x, t: quarter((x, y), (m, t), k)
     s.put([[(l, hi), (m, hi)], back(q(r, hi)), q(r, lo), [(m, lo), (l, lo)], [(l, lo), (l, lo + B)], [(l, lo + B), (m, lo + B)], back(q(r - V, lo + B)), q(r - V, hi - B), [(m, hi - B), (l, hi - B)], [(l, hi - B), (l, hi)]])
 def stand(s, l, r, top, low=0):
-    V, B = s.V, s.B; m = (l + r) / 2; y = top - (r - m) * PACE; q = lambda x, t: quarter((x, y), (m, t))
+    V, B = s.V, s.B; m = (l + r) / 2; y = top - (r - m) * PACE; q = lambda x, t: quarter((x, y), (m, t), ARCH)
     s.put([[(l + V, y), (l, y)], q(l, top), back(q(r, top)), [(r, y), (r, low)], [(r, low), (r - V, low)], [(r - V, low), (r - V, y)], q(r - V, top - B), back(q(l + V, top - B))])
+def same(s, z, c): P = draw(c, 400, LOOK, (s.V, s.B, s.q)); s.P += shifted(P, -size(P)[0])
 def cup(s, l, r, lo, hi, stop=None):
     sides = []
     for a, b, c in ((l, r, lo), (l + s.V, r - s.V, lo + s.B)): y = lo + (r - l) / 2 * PACE; near, far = quarter((b, y), ((a + b) / 2, c)), back(quarter((a, y), ((a + b) / 2, c))); sides.append([[(b, hi), (b, y)], near, far if stop is None else till(far, stop)[0], *([[(a, y), (a, hi)]] if stop is None else [])])
@@ -63,27 +67,26 @@ def zigzag(s, slope, tall, f):
     w = across(s, slope, 1, f); d = slope * tall; g = w * .07; x = w / 2
     for a, b, y0, y1 in ((0, d - g, tall, 0), (2 * d - 2 * g, d, tall, 0), (2 * d - 2 * g, 3 * d - 4 * g, tall, 0), (4 * d - 4 * g, 3 * d - 3 * g, tall, 0)): s.slant(x + a, y0, x + b, y1, f)
 
-def o_(s, z, c): whole(s, 0, O_LOW, -OVER, LOW + OVER)
-def e_(s, z, c): y = round(z(278, 275) - s.B / 2); bitten(s, 0, O_LOW, -OVER, LOW + OVER, y, z(160, 162)); s.box(s.V / 2, y, O_LOW - s.V / 2, y + s.B)
-def b_(s, z, c): s.box(0, 0 if c == 'b' else DEEP, s.V, CAP if c == 'b' else LOW); whole(s, 0, BOWL, 0, LOW)
-def d_(s, z, c): b_(s, z, 'b' if c == 'd' else 'p'); flip(s, BOWL)
-def n_(s, z, c): s.box(0, 0, s.V, CAP if c == 'h' else LOW); stand(s, 0, ARCH, LOW)
-def u_(s, z, c): n_(s, z, 'n'); spun(s, ARCH, LOW)
+def o_(s, z, c): same(s, z, 'o')
+def e_(s, z, c): same(s, z, 'e')
+def b_(s, z, c): same(s, z, c)
+def d_(s, z, c): same(s, z, c)
+def n_(s, z, c): same(s, z, c)
+def u_(s, z, c): same(s, z, c)
 @on('m', STRAIGHT, (68, 56))
 def m_(s, z, c):
-    keep = s.B; s.B *= z(1, .93); step = z(312, 322); s.box(0, 0, s.V, LOW)
+    step = z(312, 304); s.box(0, 0, s.V, LOW)
     for x in (0, step): stand(s, x, x + step + s.V, LOW)
-    s.B = keep
 @on('r', STRAIGHT, (16, 10))
 def r_(s, z, c):
     y, m, arm = LOW - s.B - z(188, 172), s.V + z(168, 154), z(338, 362); s.box(0, 0, s.V, LOW)
     s.put([[(0, y), (0, y + 1)], quarter((0, y + 1), (m, LOW)), [(m, LOW), (arm, LOW)], [(arm, LOW), (arm, LOW - s.B)], [(arm, LOW - s.B), (m, LOW - s.B)], back(quarter((s.V, y), (m, LOW - s.B))), [(s.V, y), (0, y)]])
 @on('l', STRAIGHT, (22, 16))
-def l_(s, z, c): v, b = ends(s); e = z(*ELBOW); s.run([(v, CAP, -90), (v, b + e, -90), (v + e, b, 0), (z(190, 214), b, 0)])
+def l_(s, z, c): v, b = ends(s); e = z(*ELBOW); s.run([(v, TALL, -90), (v, b + e, -90), (v + e, b, 0), (z(190, 214), b, 0)])
 @on('t', (14, 8), (22, 16))
-def t_(s, z, c): v, b = ends(s); x, e, far = z(92, 78) + v, z(*ELBOW), z(300, 316); s.run([(x, 690, -90), (x, b + e, -90), (x + e, b, 0), (far, b, 0)]); bar(s, 0, far - 4, LOW - b)
+def t_(s, z, c): v, b = ends(s); x, e, far = z(150, 158), z(*ELBOW), z(312, 328); s.run([(x, TALL, -90), (x, b + e, -90), (x + e, b, 0), (far, b, 0)]); bar(s, 0, 2 * x, LOW - b)
 @on('f', (14, 8), (6, 2))
-def f_(s, z, c): v, b = ends(s); x, e, far = z(92, 78) + v, z(*ELBOW), z(302, 318); s.run([(x, 0, 90), (x, CAP - b - e, 90), (x + e, CAP - b, 0), (far, CAP - b, 0)]); bar(s, 0, far - 14, LOW - b)
+def f_(s, z, c): v, b = ends(s); x, e, far = z(150, 158), z(*ELBOW), z(316, 332); s.run([(x, 0, 90), (x, TALL - b - e, 90), (x + e, TALL - b, 0), (far, TALL - b, 0)]); bar(s, 0, 2 * x, LOW - b)
 def drop(s, z, x): s.gem(x, CAP, 60)
 @on('iı')
 def i_(s, z, c):
@@ -93,13 +96,13 @@ def i_(s, z, c):
 def j_(s, z, c):
     v, b = ends(s); e, far = z(*ELBOW), z(66, 76); x = far + e; s.run([(x, LOW, -90), (x, DEEP + b + e, -90), (x - e, DEEP + b, 180), (0, DEEP + b, 180)])
     if c == 'j': drop(s, z, x)
-def fork(s, tall, slope, top, foot, f):
-    V = s.V; w = across(s, slope, 1, f); b = top - w / 2; low = tall - (b - V) / slope; d = (foot - w / 2 - V - low * slope) / 2
+def fork(s, tall, slope, d, step, f):
+    V = s.V; w = across(s, slope, 1, f); wide = d + V + w / 2 + tall * slope / 2; top, foot = wide - step / 2, wide + step / 2; b = top - w / 2; low = tall - (b - V) / slope
     a, y = V - 8, low - 8 / slope; h = upright(s, b - a, tall - y, f); t = across(s, b - a, tall - y, f); s.poly([(a, y - h / 2), (b + t / 2, tall), (b - t / 2, tall), (a, y + h / 2)]); s.slant(V + d, low + d / slope, foot - w / 2, 0, f)
 @on('k', STRAIGHT, SLOPED)
-def k_(s, z, c): s.box(0, 0, s.V, CAP); fork(s, LOW, turn(4), z(442, 468), z(456, 484), z(1, .92))
+def k_(s, z, c): s.box(0, 0, s.V, TALL); fork(s, LOW, turn(4), z(62, 46), 14, 1)
 @on('w', SLOPED)
-def w_(s, z, c): zigzag(s, turn(1.5), LOW, z(.96, .86))
+def w_(s, z, c): zigzag(s, turn(1.5), LOW, 1)
 def zed(s, wide, tall):
     w = s.V
     for _ in range(8): w = across(s, wide - w, tall - 2 * s.B)
@@ -109,7 +112,7 @@ def zed(s, wide, tall):
 @on('O', (50, 40))
 def O_(s, z, c): whole(s, 0, O_CAP, LOW_, HIGH_)
 @on('Q', (50, 40))
-def Q_(s, z, c): O_(s, z, c); w = s.V * 1.04; x, d = O_CAP / 2 + 52, 300 * TILT; s.poly([(x - w / 2, 212), (x + w / 2, 212), (x + w / 2 + d, -88), (x - w / 2 + d, -88)])
+def Q_(s, z, c): O_(s, z, c); w = across(s, TILT, 1); x, d = O_CAP / 2 + 52, 300 * TILT; s.poly([(x - w / 2, 212), (x + w / 2, 212), (x + w / 2 + d, -88), (x - w / 2 + d, -88)])
 @on('C', (50, 40), (38, 30))
 def C_(s, z, c): bitten(s, 0, O_CAP, LOW_, HIGH_, z(490, 488), z(220, 222))
 @on('G', (50, 40), STRAIGHT)
@@ -125,7 +128,7 @@ def N_(s, z, c):
     s.slant(w / 2, CAP, r - w / 2, 0)
 @on('M')
 def M_(s, z, c):
-    f = z(1, .9); w = across(s, TILT, 1, f); deep = z(0, 60); far = (CAP - deep) * TILT; r = 2 * far + w; s.slant(w / 2, CAP, w / 2 + far, deep, f); s.slant(r - w / 2, CAP, r - w / 2 - far, deep, f); s.box(0, 0, s.V, CAP); s.box(r - s.V, 0, r, CAP)
+    f = 1; w = across(s, TILT, 1); x = w / 2; far = CAP * TILT; r = 2 * (far + x); s.slant(x, CAP, x + far, 0, f); s.slant(r - x, CAP, r - x - far, 0, f); s.box(0, 0, s.V, CAP); s.box(r - s.V, 0, r, CAP)
 @on('I')
 def I_(s, z, c): s.box(0, 0, s.V, CAP)
 def E_(s, z, c):
@@ -141,7 +144,7 @@ def A_(s, z, c): m, w = lean(s, TILT, 0, CAP); y = z(222, 214); x = w / 2 + (m -
 @on('V', SLOPED)
 def V_(s, z, c): lean(s, TILT, CAP, 0)
 @on('W', SLOPED)
-def W_(s, z, c): zigzag(s, turn(1.5), CAP, z(.97, .88))
+def W_(s, z, c): zigzag(s, turn(1.5), CAP, 1)
 @on('X', SLOPED)
 def X_(s, z, c):
     w = s.V; wide = z(584, 622)
@@ -155,7 +158,7 @@ def Y_(s, z, c):
 @on('Z', (40, 30))
 def Z_(s, z, c): zed(s, z(532, 556), CAP)
 @on('K', STRAIGHT, SLOPED)
-def K_(s, z, c): s.box(0, 0, s.V, CAP); fork(s, CAP, turn(3.75), z(532, 562), z(556, 588), 1)
+def K_(s, z, c): s.box(0, 0, s.V, CAP); fork(s, CAP, turn(3.75), z(105, 78), 24, 1)
 
 def slash(s, x0, y0, x1, y1, f=.8): s.slant(x0, y0, x1, y1, f)
 def moved(s, dx, f, *a): n = len(s.P); f(s, *a); s.P[n:] = shifted(s.P[n:], dx)
@@ -181,9 +184,9 @@ def sharp(s, z, c):
 @on('ð', CURVED, CURVED)
 def eth(s, z, c): v, b = ends(s); whole(s, 0, O_LOW, -OVER, 474); flow(s, [(O_LOW - v, 240, 90), (z(330, 330), 560, 132), (z(132, 128), CAP - b, 158)]); s.slant(z(148, 140), 524, z(398, 408), 684, .8) if 0 else s.poly([(z(140, 132), 548), (z(414, 424), 664), (z(414, 424), 664 + s.B * .9), (z(140, 132), 548 + s.B * .9)])
 @on('ŋ', STRAIGHT, (68, 56))
-def eng(s, z, c): n_(s, z, 'n'); v, b = ends(s); e = z(*ELBOW); x = ARCH - v; s.run([(x, 90, -90), (x, DEEP + b + e, -90), (x - e, DEEP + b, 180), (x - e - z(56, 60), DEEP + b, 180)])
+def eng(s, z, c): n_(s, z, 'n'); v, b = ends(s); e = z(*ELBOW); x = z(440, 472) - v; s.run([(x, 90, -90), (x, DEEP + b + e, -90), (x - e, DEEP + b, 180), (x - e - z(56, 60), DEEP + b, 180)])
 @on('þ', STRAIGHT, CURVED)
-def thorn(s, z, c): s.box(0, DEEP, s.V, CAP); whole(s, 0, BOWL, 0, LOW)
+def thorn(s, z, c): s.box(0, DEEP, s.V, TALL); same(s, z, 'p')
 @on('Þ', STRAIGHT, (44, 34))
 def Thorn(s, z, c): s.box(0, 0, s.V, CAP); r = z(476, 494); lo, hi = 142, 142 + 384 + s.B; lobe(s, 0, r, lo, hi - 0, r - (hi - lo) * O_LOW / 2 / LOW * 1.1)
 @on('Đ', (10, 6), (50, 40))
@@ -207,27 +210,27 @@ def oslash(s, z, c): moved(s, 0, o_, z, 'o'); slash(s, 22, -30, O_LOW - 22, LOW 
 @on('Ŧ', (24, 16))
 def Tbar(s, z, c): T_(s, z, 'T'); r = z(552, 568); bar(s, r / 2 - 190, r / 2 + 190, 330, .86)
 @on('ŧ', (14, 8), (22, 16))
-def tbar(s, z, c): t_(s, z, 't'); bar(s, 6, z(290, 306), 280, .86)
+def tbar(s, z, c): t_(s, z, 't'); bar(s, z(12, 8), z(288, 308), 280, .86)
 @on('µ', STRAIGHT, STRAIGHT)
 def micro(s, z, c): u_(s, z, 'u'); s.box(0, DEEP, s.V, 260)
 
 MARKS = {'\u0300': 'ò', '\u0301': 'ó', '\u0302': 'ô', '\u0303': 'õ', '\u0304': 'ō', '\u0306': 'ă', '\u0307': 'ċ', '\u0308': 'ö', '\u030a': 'å', '\u030b': 'ő', '\u030c': 'č', '\u0327': 'ç', '\u0328': 'ą'}
 RISE = 180
-def mark(m, w): base = normalize('NFD', MARKS[m])[0]; return draw(MARKS[m], w, LOOK)[len(draw(base, w, LOOK)):]
+def mark(m, w): base = normalize('NFD', MARKS[m])[0]; own = hand('.', w)[:3]; return draw(MARKS[m], w, LOOK, own)[len(draw(base, w, LOOK, own)):]
 def rows(P, lo, hi):
     pts = [split(c, t / 16)[0][-1] for k in P for c in k for t in range(17)]; xs = [x for x, y in pts if lo <= y <= hi]; return min(xs), max(xs)
 def accented(c, w):
-    base, m = normalize('NFD', c); q = (w - 400) / 300; z = lambda a, b: a + (b - a) * q; P, wide = letter({'i': 'ı', 'j': 'ȷ'}.get(base, base), w); high = base.isupper() or base in 'hl'; top = CAP if high else LOW
+    base, m = normalize('NFD', c); q = hand(base, w)[2]; z = lambda a, b: a + (b - a) * q; P, wide = letter({'i': 'ı', 'j': 'ȷ'}.get(base, base), w); high = base.isupper() or base in 'hl'; top = (TALL if base in 'hl' else CAP) if high else LOW
     if m == '\u030c' and base in 'dltL':
-        r = rows(P, 500, 720)[1]; x = r + z(40, 34) + (z(-20, -24) if base == 't' else 0); shape = shifted(draw('ľ', w)[len(draw('l', w)):], 0); lo, hi = size(shape); return P + shifted(shape, x - lo), wide + (0 if base == 'L' else z(56, 62))
+        r = rows(P, 500, 720)[1]; x = r + z(40, 34) + (z(-20, -24) if base == 't' else 0); shape = shifted(draw('ľ', w, LOOK, hand('.', w)[:3])[len(draw('l', w, LOOK, hand('.', w)[:3])):], 0); lo, hi = size(shape); return P + shifted(shape, x - lo), wide + (0 if base == 'L' else z(56, 62))
     if m == '\u0327' and base in 'GKLNRgklnr':
-        a, b = rows(P, -260, 60) if base not in 'g' else rows(P, 380, 540); shape = draw('ģ' if base == 'g' else 'ņ', w)[len(draw('g' if base == 'g' else 'n', w)):]; lo, hi = size(shape); return P + shifted(shape, (a + b - lo - hi) / 2 + (0 if base != 'g' else z(-20, -20))), wide
+        a, b = rows(P, -260, 60) if base not in 'g' else rows(P, 380, 540); shape = draw('ģ' if base == 'g' else 'ņ', w, LOOK, hand('.', w)[:3])[len(draw('g' if base == 'g' else 'n', w, LOOK, hand('.', w)[:3])):]; lo, hi = size(shape); return P + shifted(shape, (a + b - lo - hi) / 2 + (0 if base != 'g' else z(-20, -20))), wide
     shape = mark(m, w); lo, hi = size(shape)
     if m == '\u0327': a, b = rows(P, -20, 40); return P + shifted(shape, (a + b) / 2 - 300), wide
     if m == '\u0328': a, b = rows(P, -20, 60); return P + shifted(shape, (b - z(26, 34) if base in 'AEaui' else (a + b) / 2 + 30) - 520), wide
     a, b = rows(P, top - 130, top + 12); x = (a + b) / 2
     if base == 'a': x -= z(6, 4)
-    shape = [[[(px + x - 300, py + (RISE if high else 0)) for px, py in e] for e in k] for k in shape]; return P + shape, wide
+    shape = [[[(px + x - 300, py + (RISE + (TALL - CAP) * (base in 'hl') if high else 0)) for px, py in e] for e in k] for k in shape]; return P + shape, wide
 
 TIED = {c: (STRAIGHT, CURVED) for c in 'bp'} | {c: (CURVED, STRAIGHT) for c in 'dq'} | {c: (STRAIGHT, (68, 56)) for c in 'nh'} | {c: (SLOPED, SLOPED) for c in 'vxy'} | {c: (STRAIGHT, (40, 30)) for c in 'EFL'} | {c: (STRAIGHT, (40, 32)) for c in 'PRB'} | {'u': ((68, 56), STRAIGHT), 'o': (CURVED, CURVED), 'c': (CURVED, (34, 26)), 'e': (CURVED, (42, 32)), 's': ((40, 30), (40, 30)), 'z': ((40, 30), (40, 30)), 'g': ((38, 30), (14, 8)), 'S': ((44, 34), (44, 34)), 'J': ((30, 20), (70, 58)), 'a': ((40, 30), (34, 26))}
 SIDES = TIED | {'&': ((44, 34), SLOPED), '.': ((52, 42),) * 2, ',': ((44, 34), (52, 42)), ':': ((56, 46),) * 2, ';': ((48, 38), (56, 46)), '!': ((74, 60),) * 2, "'": ((60, 50),) * 2, '"': ((60, 50),) * 2, '-': ((50, 40),) * 2, '_': ((0, 0),) * 2, '(': ((60, 48), (24, 18)), ')': ((24, 18), (60, 48)), '[': ((74, 60), (24, 18)), ']': ((24, 18), (74, 60)), '{': ((24, 18), (24, 18)), '}': ((24, 18), (24, 18)), '/': (SLOPED,) * 2, '\\': (SLOPED,) * 2, '|': ((90, 70),) * 2, '?': ((36, 28),) * 2, '*': ((40, 30),) * 2, '%': ((44, 34),) * 2, '@': ((44, 34),) * 2, '#': ((30, 22),) * 2, '$': ((44, 34),) * 2, '=': ((56, 46),) * 2, '+': ((50, 40),) * 2, '<': ((50, 40),) * 2, '>': ((50, 40),) * 2, '~': ((56, 46),) * 2, '^': ((50, 40),) * 2, '`': ((40, 30),) * 2, '–': ((30, 30),) * 2, '—': ((0, 0),) * 2, '“': ((44, 34),) * 2, '‘': ((44, 34),) * 2, '¡': ((74, 60),) * 2}
@@ -236,16 +239,58 @@ FIGURE = 584
 def size(P): pts = [p for k in P for c in k for p in (c if len(c) == 2 else [split(c, t / 16)[0][-1] for t in range(17)])]; return min(x for x, _ in pts), max(x for x, _ in pts)
 def shifted(P, dx): return [[[(x + dx, y) for x, y in c] for c in k] for k in P]
 
+from functools import cache
+CIRCLE = 542 / 488
+FAT, WIDE = 1000, 1.73
+PEN = {'W': (.96, .84), 'w': (.96, .84), 'M': (.98, .86), 'm': (.98, .88), 's': (1, .93), 'a': (1, .96), 'æ': (1, .92), '4': (1, .9), 'X': (1, .95), 'K': (1, .95), 'k': (1, .95)}
+CLOSE = {c: 107 for c in 'aegsæœß§'} | {c: 122 for c in 'S$&@%8RB'}
+INK = [0]
+def hand(c, w):
+    q = (w - 400) / 300; f = min(1, PEN[c][0] + (PEN[c][1] - PEN[c][0]) * min(q, 4 / 3)) if c in PEN and c in G else 1
+    if w <= 600: V, B = stroke(q); return V * f + INK[0], B * f + INK[0] * B / V, q, 1 + (CIRCLE - 1) * max(0, 300 - w) / 200 if pull(c) > 1 else 1
+    t = (w - 600) / (FAT - 600); mix = lambda a, b: a + (b - a) * t; big = c.isupper() or c.isdigit(); V, B = mix(stroke(2 / 3)[0], 188 if not big else 202), mix(stroke(2 / 3)[1], CLOSE.get(c, 128 if not big else 143))
+    if c in 'sa4' and c not in G: f = PEN[c][0] + (PEN[c][1] - PEN[c][0]) * t
+    return V * f + INK[0], B * f + INK[0] * B / V, 2 / 3 + t * 2 / 3, mix(1, pull(c))
+def plain(c, w, k):
+    V, B, q, _ = (77, 77, 0, 0) if w == 400 else heavy(c); own = V / k, B, q, k
+    if c in G: s = Pen(w, LOOK, own); G[c][0](s, lambda a, b: a + (b - a) * q, c); return s.P
+    return draw(c, w, LOOK, own)
+def heavy(c):
+    big = c.isupper() or c.isdigit(); f = PEN[c][1] if c in PEN else 1; return (188 if not big else 202) * f, CLOSE.get(c, 128 if not big else 143) * f, 4 / 3, 0
+@cache
+def pull(c):
+    if c.isdigit() and c != '0': return pull('0')
+    if ord(c) in EMPTY or 0x2190 <= ord(c) <= 0x21ff: return 1
+    if c not in G and len(normalize('NFD', c)) == 2 and normalize('NFD', c)[1] in MARKS: return pull(normalize('NFD', c)[0])
+    lo, hi = size(plain(c, 400, 1)); want = (hi - lo) * WIDE; k = 1.2
+    for _ in range(14): lo, hi = size(plain(c, FAT, k)); k = max(1, (k + want / (hi - lo)) / 2)
+    return k
+def wider(P, k):
+    if k == 1: return P
+    out = []
+    for p in P:
+        xs, ys = zip(*[q for c in p for q in c]); m = (min(xs) + max(xs)) / 2; dot = len(p) == 4 and all(len(c) == 4 for c in p) and abs(max(xs) - min(xs) - max(ys) + min(ys)) < 1
+        out.append([[(m * k + (x - m) * (1 if dot else k), y) for x, y in c] for c in p])
+    return out
+
+def shaped(c, w, ink=0, air=0):
+    P, wide = letter(c, w)
+    if not P: return P, wide + air * 1.5
+    if ink:
+        INK[0] = ink
+        try: Q = letter(c, w)[0]
+        finally: INK[0] = 0
+        P = shifted(Q, (sum(size(P)) - sum(size(Q))) / 2)
+    return (P, wide) if 0x2190 <= ord(c) <= 0x21ff else (shifted(P, air), wide + 2 * air)
+
 def letter(c, w):
-    q = (w - 400) / 300; z = lambda a, b: a + (b - a) * q
+    V, B, q, k = hand(c, w); own = V / k, B, q, k; z = lambda a, b: a + (b - a) * q
     if c in G:
-        f, left, right = G[c]; s = Pen(w, LOOK); f(s, z, c); lo, hi = size(s.P); return shifted(s.P, z(*left) - lo), z(*left) + hi - lo + z(*right)
+        f, left, right = G[c]; s = Pen(w, LOOK, own); f(s, z, c); P = wider(s.P, k); lo, hi = size(P); return shifted(P, z(*left) - lo), z(*left) + hi - lo + z(*right)
     if ord(c) in EMPTY: return [], 250
     parts = normalize('NFD', c)
     if len(parts) == 2 and parts[1] in MARKS: return accented(c, w)
-    P = draw(c, w, LOOK)
-    if c.isdigit(): return shifted(P[:-1] if c == '0' else P, (FIGURE - 600) / 2), FIGURE
-    if c in SIDES or c.isalpha():
-        left, right = SIDES.get(c, ((44, 34), (44, 34))); lo, hi = size(P); return shifted(P, z(*left) - lo), z(*left) + hi - lo + z(*right)
+    P = wider(draw(c, w, LOOK, own), k)
+    if c.isdigit(): wide = 488 * k + FIGURE - 488 - max(0, k - 1) * 110; return shifted(P[:-1] if c == '0' else P, (wide - 600 * k) / 2), wide
     if 0x2190 <= ord(c) <= 0x21ff: return P, 600
-    lo, hi = size(P); return shifted(P, z(44, 34) - lo), hi - lo + 2 * z(44, 34)
+    left, right = SIDES.get(c, ((44, 34), (44, 34))); lo, hi = size(P); return shifted(P, z(*left) - lo), z(*left) + hi - lo + z(*right)

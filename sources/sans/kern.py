@@ -25,5 +25,5 @@ def pairs(w):
         for b in side:
             if a in SIGNS and b in SIGNS: continue
             if a.islower() and b.isupper(): continue
-            mean, near = gap(a, b); k = (want[a in UPPER and b in UPPER] - mean) * .72; k = max(k, FLOOR - near) if k < 0 else 0 if a.isalpha() and b.isalpha() else 0; out[a, b] = round(max(k, -130)) if abs(k) >= 7 else 0
+            mean, near = gap(a, b); k = (want[a in UPPER and b in UPPER] - mean) * .72; k = max(min(k, 0), FLOOR - near); out[a, b] = round(max(k, -130)) if abs(k) >= 7 else 0
     return out
