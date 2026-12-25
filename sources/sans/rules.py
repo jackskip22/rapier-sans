@@ -1,6 +1,6 @@
 from mono.rules import EMPTY, characters as signs
 
-FAMILY, VERSION = 'Rapier Sans', '0.200'
+FAMILY, VERSION = 'Rapier Sans', '0.201'
 EM = 1000
 WEIGHTS = {100: 'Thin', 200: 'ExtraLight', 300: 'Light', 400: 'Regular', 500: 'Medium', 600: 'SemiBold', 700: 'Bold', 800: 'ExtraBold', 900: 'Black', 1000: 'ExtraBlack'}
 MASTERS = 100, 300, 400, 600, 1000

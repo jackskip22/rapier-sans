@@ -2,7 +2,7 @@ from unicodedata import normalize
 from .letters import CAP, LOW, letter, split
 STEP, FAR, FLOOR = 10, 150, 48
 UPPER, LOWER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'
-SIGNS = '.,:;-\'")/?'
+SIGNS = '.,:;-\'")/?‘’“”'
 def profile(c, w):
     P, wide = letter(c, w); lo, hi = {}, {}
     for k in P:
