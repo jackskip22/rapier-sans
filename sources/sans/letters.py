@@ -54,8 +54,8 @@ def lobe(s, l, r, lo, hi, m, k=None):
     k = k or s.round
     V, B = s.V, s.B; y = (lo + hi) / 2; q = lambda x, t: quarter((x, y), (m, t), k)
     s.put([[(l, hi), (m, hi)], back(q(r, hi)), q(r, lo), [(m, lo), (l, lo)], [(l, lo), (l, lo + B)], [(l, lo + B), (m, lo + B)], back(q(r - V, lo + B)), q(r - V, hi - B), [(m, hi - B), (l, hi - B)], [(l, hi - B), (l, hi)]])
-def stand(s, l, r, top, low=0):
-    V, B = s.V, s.B; m = (l + r) / 2; y = top - (r - m) * PACE; q = lambda x, t: quarter((x, y), (m, t), ARCH)
+def stand(s, l, r, top, y):
+    V, B, low = s.V, s.B, 0; m = (l + r) / 2; q = lambda x, t: quarter((x, y), (m, t), ARCH)
     s.put([[(l + V, y), (l, y)], q(l, top), back(q(r, top)), [(r, y), (r, low)], [(r, low), (r - V, low)], [(r - V, low), (r - V, y)], q(r - V, top - B), back(q(l + V, top - B))])
 def same(s, z, c): P = draw(c, 400, LOOK, (s.V, s.B, s.q)); s.P += shifted(P, -size(P)[0])
 def cup(s, l, r, lo, hi, stop=None):
@@ -71,12 +71,14 @@ def o_(s, z, c): same(s, z, 'o')
 def e_(s, z, c): same(s, z, 'e')
 def b_(s, z, c): same(s, z, c)
 def d_(s, z, c): same(s, z, c)
-def n_(s, z, c): same(s, z, c)
-def u_(s, z, c): same(s, z, c)
+@on('nh', STRAIGHT, (68, 56))
+def n_(s, z, c): s.box(0, 0, s.V, TALL if c == 'h' else LOW); stand(s, 0, z(424, 452) if s.q > 0 else 424, LOW, LOW / 2)
+@on('u', (68, 56), STRAIGHT)
+def u_(s, z, c): n = len(s.P); n_(s, z, 'n'); r = size(s.P[n:])[1]; s.P[n:] = [[tuple((r - x, LOW - y) for x, y in k) for k in p] for p in s.P[n:]]
 @on('m', STRAIGHT, (68, 56))
 def m_(s, z, c):
     step = z(312, 304); s.box(0, 0, s.V, LOW)
-    for x in (0, step): stand(s, x, x + step + s.V, LOW)
+    for x in (0, step): stand(s, x, x + step + s.V, LOW, LOW - (step + s.V) / 2 * PACE)
 @on('r', (40, 32), (16, 10))
 def r_(s, z, c):
     y, m, arm = LOW - s.B - z(166, 154), s.V + z(136, 130), z(290, 314); s.box(0, 0, s.V, LOW); s.box(-z(64, 51), LOW - s.B, 1, LOW)
