@@ -1,3 +1,4 @@
+from io import BytesIO
 from multiprocessing import Pool
 from pathlib import Path
 from fontTools.cu2qu import curves_to_quadratic
@@ -61,7 +62,7 @@ def masters():
         fb = FontBuilder(EM, isTTF=True); fb.setupGlyphOrder(list(shapes)); fb.setupCharacterMap(names); made = {n: g[i] for n, g in shapes.items()}; fb.setupGlyf(made)
         for g in made.values(): g.recalcBounds(fb.font['glyf'])
         wide = {'.notdef': 600} | {names[ord(c)]: round(looks[i][1]) for c, looks in drawn.items()}
-        fb.setupHorizontalMetrics({n: (wide[n], g.xMin if g.numberOfContours else 0) for n, g in made.items()}); fb.setupHorizontalHeader(ascent=LINE[0], descent=LINE[1]); titled(fb, WEIGHTS[weight])
+        fb.setupHorizontalMetrics({n: (wide[n], g.xMin if g.numberOfContours else 0) for n, g in made.items()}); fb.setupHorizontalHeader(ascent=LINE[0], descent=LINE[1]); titled(fb, WEIGHTS.get(weight, 'Black'))
         fb.setupOS2(version=4, sTypoAscender=LINE[0], sTypoDescender=LINE[1], sTypoLineGap=0, usWinAscent=SPARE[0], usWinDescent=SPARE[1], usWeightClass=weight, fsType=0, sxHeight=SMALL, sCapHeight=TALL, yStrikeoutPosition=STRIKE[0], yStrikeoutSize=STRIKE[1], fsSelection=0xC0)
         fb.setupPost(underlinePosition=UNDER[0], underlineThickness=UNDER[1]); fb.updateHead(fontRevision=float(VERSION), created=3880864800, modified=3880864800)
         addOpenTypeFeaturesFromString(fb.font, 'feature kern {\n' + '\n'.join(f'pos {names[ord(a)]} {names[ord(b)]} {kern[i][a, b]};' for a, b in used) + '\n} kern;'); yield (weight, size, grade), fb.font
@@ -84,5 +85,6 @@ def main(out):
     with Pool() as pool: pool.map(single, [(out, w, n, drawn) for w, n in WEIGHTS.items()], 1)
     whole = out / 'fonts/variable' / f'{PLAIN}[GRAD,opsz,wght].ttf'; near = {c for c in characters() if c < 0x100 or c in NEAR}; far = set(characters()) - near
     cut(TTFont(whole, recalcTimestamp=False), web / f'{PLAIN}.woff2'); cut(TTFont(whole, recalcTimestamp=False), web / f'{PLAIN}-latin.woff2', near); cut(TTFont(whole, recalcTimestamp=False), web / f'{PLAIN}-more.woff2', far)
+    small = instancer.instantiateVariableFont(TTFont(whole, recalcTimestamp=False), {'wght': (300, 400, 600), 'opsz': 14, 'GRAD': (-100, 0, 0)}); hold = BytesIO(); small.save(hold); hold.seek(0); cut(TTFont(hold, recalcTimestamp=False), web / f'{PLAIN}-text.woff2', near)
     face = lambda part, signs: f"@font-face{{font-family:'{FAMILY}';font-weight:{ENDS[0]} {ENDS[1]};font-display:swap;src:url(fonts/webfonts/{PLAIN}-{part}.woff2) format('woff2');unicode-range:{ranges(signs)}}}\n"
     (out / 'rapier-sans.css').write_text(face('more', far) + face('latin', near) + f"@font-face{{font-family:'{FAMILY} Fallback';src:local('Arial'),local('Liberation Sans');size-adjust:{WIDER:.2%};ascent-override:{LINE[0] / 10 / WIDER:.2f}%;descent-override:{-LINE[1] / 10 / WIDER:.2f}%;line-gap-override:0%}}\n")

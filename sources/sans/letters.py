@@ -77,9 +77,9 @@ def u_(s, z, c): same(s, z, c)
 def m_(s, z, c):
     step = z(312, 304); s.box(0, 0, s.V, LOW)
     for x in (0, step): stand(s, x, x + step + s.V, LOW)
-@on('r', STRAIGHT, (16, 10))
+@on('r', (40, 32), (16, 10))
 def r_(s, z, c):
-    y, m, arm = LOW - s.B - z(188, 172), s.V + z(168, 154), z(338, 362); s.box(0, 0, s.V, LOW)
+    y, m, arm = LOW - s.B - z(166, 154), s.V + z(136, 130), z(290, 314); s.box(0, 0, s.V, LOW); s.box(-z(64, 51), LOW - s.B, 1, LOW)
     s.put([[(0, y), (0, y + 1)], quarter((0, y + 1), (m, LOW)), [(m, LOW), (arm, LOW)], [(arm, LOW), (arm, LOW - s.B)], [(arm, LOW - s.B), (m, LOW - s.B)], back(quarter((s.V, y), (m, LOW - s.B))), [(s.V, y), (0, y)]])
 @on('l', STRAIGHT, (22, 16))
 def l_(s, z, c): v, b = ends(s); e = z(*ELBOW); s.run([(v, TALL, -90), (v, b + e, -90), (v + e, b, 0), (z(190, 214), b, 0)])
@@ -241,29 +241,32 @@ def shifted(P, dx): return [[[(x + dx, y) for x, y in c] for c in k] for k in P]
 
 from functools import cache
 CIRCLE = 542 / 488
-FAT, WIDE = 1000, 1.73
+FAT, WIDE, EDGE = 1000, 1.73, 878
+LAST = (188, 143, 121), (200, 160, 139), 1.58
 PEN = {'W': (.96, .84), 'w': (.96, .84), 'M': (.98, .86), 'm': (.98, .88), 's': (1, .93), 'a': (1, .96), 'æ': (1, .92), '4': (1, .9), 'X': (1, .95), 'K': (1, .95), 'k': (1, .95)}
 CLOSE = {c: 107 for c in 'aegsæœß§'} | {c: 122 for c in 'S$&@%8RB'}
 INK = [0]
 def hand(c, w):
+    if w > EDGE:
+        t = (w - EDGE) / (FAT - EDGE); a, b = hand(c, EDGE), heavy(c, LAST); return a[0] + (b[0] + INK[0] - a[0]) * t, a[1] + (b[1] + INK[0] * b[1] / b[0] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (pull(c, LAST) - a[3]) * t
     q = (w - 400) / 300; f = min(1, PEN[c][0] + (PEN[c][1] - PEN[c][0]) * min(q, 4 / 3)) if c in PEN and c in G else 1
     if w <= 600: V, B = stroke(q); return V * f + INK[0], B * f + INK[0] * B / V, q, 1 + (CIRCLE - 1) * max(0, 300 - w) / 200 if pull(c) > 1 else 1
     t = (w - 600) / (FAT - 600); mix = lambda a, b: a + (b - a) * t; big = c.isupper() or c.isdigit(); V, B = mix(stroke(2 / 3)[0], 188 if not big else 202), mix(stroke(2 / 3)[1], CLOSE.get(c, 128 if not big else 143))
     if c in 'sa4' and c not in G: f = PEN[c][0] + (PEN[c][1] - PEN[c][0]) * t
     return V * f + INK[0], B * f + INK[0] * B / V, 2 / 3 + t * 2 / 3, mix(1, pull(c))
-def plain(c, w, k):
-    V, B, q, _ = (77, 77, 0, 0) if w == 400 else heavy(c); own = V / k, B, q, k
+def plain(c, w, k, end):
+    V, B, q, _ = (77, 77, 0, 0) if w == 400 else heavy(c, end); own = V / k, B, q, k
     if c in G: s = Pen(w, LOOK, own); G[c][0](s, lambda a, b: a + (b - a) * q, c); return s.P
     return draw(c, w, LOOK, own)
-def heavy(c):
-    big = c.isupper() or c.isdigit(); f = PEN[c][1] if c in PEN else 1; return (188 if not big else 202) * f, CLOSE.get(c, 128 if not big else 143) * f, 4 / 3, 0
+def heavy(c, end):
+    big = c.isupper() or c.isdigit(); f = PEN[c][1] if c in PEN else 1; V, B, near = end[1 if big else 0]; return V * f, (near if c in CLOSE else B) * f, 4 / 3, 0
 @cache
-def pull(c):
-    if c.isdigit() and c != '0': return pull('0')
+def pull(c, end=((188, 128, 107), (202, 143, 122), WIDE)):
+    if c.isdigit() and c != '0': return pull('0', end)
     if ord(c) in EMPTY or 0x2190 <= ord(c) <= 0x21ff: return 1
-    if c not in G and len(normalize('NFD', c)) == 2 and normalize('NFD', c)[1] in MARKS: return pull(normalize('NFD', c)[0])
-    lo, hi = size(plain(c, 400, 1)); want = (hi - lo) * WIDE; k = 1.2
-    for _ in range(14): lo, hi = size(plain(c, FAT, k)); k = max(1, (k + want / (hi - lo)) / 2)
+    if c not in G and len(normalize('NFD', c)) == 2 and normalize('NFD', c)[1] in MARKS: return pull(normalize('NFD', c)[0], end)
+    lo, hi = size(plain(c, 400, 1, end)); want = (hi - lo) * end[2]; k = 1.2
+    for _ in range(14): lo, hi = size(plain(c, FAT, k, end)); k = max(1, (k + want / (hi - lo)) / 2)
     return k
 def wider(P, k):
     if k == 1: return P

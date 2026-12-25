@@ -1,9 +1,9 @@
 from mono.rules import EMPTY, characters as signs
 
-FAMILY, VERSION = 'Rapier Sans', '0.201'
+FAMILY, VERSION = 'Rapier Sans', '0.202'
 EM = 1000
 WEIGHTS = {100: 'Thin', 200: 'ExtraLight', 300: 'Light', 400: 'Regular', 500: 'Medium', 600: 'SemiBold', 700: 'Bold', 800: 'ExtraBold', 900: 'Black', 1000: 'ExtraBlack'}
-MASTERS = 100, 300, 400, 600, 1000
+MASTERS = 100, 300, 400, 600, 878, 1000
 SIZES, GRADES = (8, 14, 72), (-100, 0, 100)
 EDGES = {(8, 0): (5, 8), (72, 0): (0, -10), (14, 100): (10, 0), (14, -100): (-10, 0)}
 BETWEEN = {24: 43, 40: 61}
