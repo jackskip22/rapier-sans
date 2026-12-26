@@ -1,6 +1,6 @@
 # Rapier Sans
 
-A geometric sans from Thin to ExtraBlack. The bolder it gets, the wider it gets.
+A geometric sans from Thin to Ultra Black. The bolder it gets, the wider it gets.
 
 ![Rapier Sans](https://raw.githubusercontent.com/jackskip22/rapier-sans/main/pictures/type.png)
 

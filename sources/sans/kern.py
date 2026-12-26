@@ -1,21 +1,24 @@
 import numpy as np
 from unicodedata import normalize
 from .italic import kin
-from .letters import ACCENTED, letter
+from .letters import ACCENTED, bent
 from .pen import G
 from .signs import split
+from .black import WIDE
+from .rules import old
 from .space import SMALL, even, habit
 from .world import SAME, meet, script
 
 STEP, LOW, HIGH, FAR = 10, -16, 75, 9e3
 WORD, TITLE, WHOLE, FOOT, HEAD = slice(16, 69), slice(16, 87), slice(4, 88), slice(16, 27), slice(62, 87)
-CAP, PULL, FLOOR, MOST = 210, .7, 46, 150
+CAP, PULL, FLOOR, MOST, DEEPEST = 210, .7, 46, 150, 260
 PAIRED = [c for c in G if c.isalpha()] + list('.,:;!?’‘”“\'"()')
 BESIDE = '?!)’”'
+ROUGH = '0123456789"\'‘“(.,:;'
 UNDER = '\u0326', '\u0327', '\u0328'
 
 def profile(c, w):
-    P, wide = letter(c, w); lo, hi = {}, {}
+    P, wide = bent(SAME.get(c, c), w); lo, hi = {}, {}
     for g in P:
         for e in g:
             at = [split(e, t / 24)[0][-1] for t in range(25)]
@@ -28,9 +31,12 @@ def profile(c, w):
 def white(R, L, rows, cap=CAP): return np.minimum(np.minimum(R, cap) + np.minimum(L, cap), cap)[rows].mean()
 def near(R, L): return min((R[max(0, d):len(R) + min(0, d)] + L[max(0, -d):len(L) + min(0, -d)] + abs(d) * 4).min() for d in range(-4, 5))
 
-def rows(pair): return [np.array([d.get(r, FAR) for r in range(LOW, HIGH)], float) for d in pair]
+def rows(pair, low=LOW, high=HIGH): return [np.array([d.get(r, FAR) for r in range(low, high)], float) for d in pair]
 def pairs(w):
+    if w == 800: a, b, c = (pairs(v) for v in (700, 880, 900)); return {k: line if abs(line - (a[k] + b[k]) / 2) < 5 or k[0] in WIDE or k[1] in WIDE else round((a[k] + b[k]) / 2) for k in a for line in [(a[k] + c[k]) / 2]}
     sides = {c: profile(c, w) for c in PAIRED}; S = {c: rows(pair) for c, pair in sides.items()}
+    if w == 1000: return tight({c: rows(pair, -19) for c, pair in sides.items()})
+    w = old(w)
     word, title = white(S['n'][0], S['o'][1], WORD), white(S['H'][0], S['O'][1], TITLE); floor = FLOOR * (1 - (w - 400) / 500 * .35); out = {}
     big = lambda c: c.isupper() or c.isdigit()
     for a in PAIRED:
@@ -48,6 +54,18 @@ def pairs(w):
         a, b = p; k = min(max((k - rest) * (.9 if w <= 700 else 1), floor - near(S[a][0], S[b][1])), 70); out[p] = round(k) if abs(k) >= 4 else 0
         if a in 'tf' and b in 'tf': out[p] = -round(min(S[a][0] + S[b][1])) - 6
     return out
+def reach(R, L, G=32):
+    k = -9e3
+    for d in range(-4, 5): r = (R[max(0, d):len(R) + min(0, d)] + L[max(0, -d):len(L) + min(0, -d)]).min(); k = max(k, max(0, G * G - max(0, abs(d) - 1) ** 2 * 100) ** .5 - r)
+    return k
+def tight(S):
+    out = {}
+    for a in PAIRED:
+        for b in PAIRED:
+            if not meet(a, b): continue
+            if a in 'tf' and b in 'tf': out[a, b] = -round(min(S[a][0] + S[b][1])) - 6; continue
+            k = max(reach(S[a][0], S[b][1]), -(40 if a in '()' or b in '()' else DEEPEST if a.isalpha() or b.isalpha() else 150)); out[a, b] = round(k) if abs(k) >= 3 else 0
+    return out
 def joined(kern, air): return {(a, b): k - 2 * air if a in 'tf' and b in 'tf' else k for (a, b), k in kern.items()}
 
 def root(c):
@@ -56,13 +74,22 @@ def root(c):
 def above(c): c = SAME.get(c, c); return c in ACCENTED and normalize('NFD', c)[1] not in UNDER
 def roomy(a, b): return b.islower() and (a.isupper() or a == 'f' or not a.isalpha())
 def apart(w, kern, air=0):
-    letters = [c for c in [*G, *ACCENTED] if c.isalpha() and c.lower() != c.upper()]; S = {c: rows(profile(c, w)) for c in [*letters, *BESIDE]}; least, out = 38 - (w - 400) / 500 * 8, {}
+    if w == 800: a, b, c = (apart(v, pairs(v), air) for v in (700, 880, 900)); out = {k: (kern.get((root(k[0]), root(k[1])), 0) if a[k][0] or b[k][0] else 0, (a[k][1] + b[k][1]) / 2) for k in a}; return clear(w, kern, out, 35, {k: (a[k][1] + c[k][1]) / 2 for k in a})
+    letters = [c for c in [*G, *ACCENTED] if c.isalpha() and c.lower() != c.upper()]; S = {c: rows(profile(c, w)) for c in [*letters, *BESIDE]}; least, out = 32 if w == 1000 else 38 - (old(w) - 400) / 500 * 8, {}
     for a in letters:
         for b in [*letters, *BESIDE]:
             if a not in ACCENTED and b not in ACCENTED or not meet(a, b): continue
             x, y = root(a), root(b); k = 0 if above(b) and roomy(x, b) else kern.get((x, y), 0); more = 0
             if not (x in 'tf' and y in 'tf' and a != 'ť'): more = max(0, min(least, near(S[x][0], S[y][1]) + k + 2 * air) - near(S[a][0], S[b][1]) - k - 2 * air)
+            if w == 1000 and not (x in 'tf' and y in 'tf'): more = max(0, reach(S[a][0], S[b][1]) - k)
             out[a, b] = k, more
+    return clear(w, kern, out, least)
+
+def clear(w, kern, out, least, line={}):
+    S = {c: rows(profile(c, w), -21, 92) for c in [*ACCENTED, *ROUGH, *BESIDE]}; tall = [c for c in ACCENTED if c.isalpha()]
+    for a, b in [(a, b) for a in tall for b in ROUGH + BESIDE] + [(a, b) for a in ROUGH + BESIDE for b in tall]:
+        x, y = root(a), root(b); k = 0 if above(b) and roomy(x, b) else kern.get((x, y), 0)
+        if w >= 800 or (a, b) not in out: more = max(0, reach(S[a][0], S[b][1], least) - k) if w >= 800 else 0; out[a, b] = k, line[a, b] if line and line[a, b] >= more - 4 else more
     return out
 
 def rules(kern, used, names, scale, more=()):
@@ -76,6 +103,6 @@ def rules(kern, used, names, scale, more=()):
                 if over and roomy(a, b): continue
                 for left in ([c for c in kin[a] if mine(c)], [c for c in kin[a] if not mine(c) and not c[0].isalpha()]):
                     right = [c for c in part if left and fits(left[0], c)]
-                    if left and right: rows.append(f'pos {group(left)} {group(right)} {kern[a, b] * scale};')
+                    if left and right: rows.append(f'pos {group(left)} {group(right)} {round(kern[a, b] * scale)};')
         if rows: out.append(f'lookup {own} {{\n' + '\n'.join(rows) + f'\n}} {own};')
     return 'feature kern {\n' + '\n'.join(out) + '\n} kern;'

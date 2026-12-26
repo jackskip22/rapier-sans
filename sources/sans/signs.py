@@ -34,11 +34,17 @@ def shifted(P, dx):
     return [[[(x + dx, y) for x, y in c] for c in k] for k in P]
 CIRCLE = 542 / 488
 FAT, WIDE, EDGE = (1000, 1.73, 878)
+LIGHTER = {'₱': (.85, .43), '≡': (1, .6), '≤': (1, .62), '≥': (1, .62), '≅': (1, .5), '€': (1, .62), '¥': (1, .66), '°': (.62, .62), '∈': (1, .72), '∉': (.8, .66), '∋': (1, .72), '⊆': (1, .6), '⊇': (1, .6), '₿': (.9, .8), '⌫': (.8, .8), '⌦': (.8, .8), '↔': (1, 1), '⇐': (1, .8), '⇒': (1, .8), '⇔': (1, .8), '«': (.86, .86), '»': (.86, .86)} | {'₦': (.7, .6)} | dict.fromkeys('₴₹₩₮₭₲₸₽₺₡₵', (.85, .6))
+FINER = {'€': (1, .74), '¥': (1, .8), '₴': (.95, .8), '₹': (.95, .84), '₩': (.85, .78), '₮': (.95, .74), '₦': (.85, .8), '₽': (.95, .73), '₺': (.95, .78), '₡': (.9, .9)}
 LAST = ((188, 143, 121), (200, 160, 139), 1.58)
+ULTRA, MOST = 1300, ((300, 168, 146), (306, 168, 150), 2.12)
 CLOSE = {c: 107 for c in 'aegsæœß§'} | {c: 122 for c in 'S$&@%8RB'}
-INK = [0]
+INK = [0, False]
 
 def hand(c, w):
+    if w > FAT:
+        t = (w - FAT) / (ULTRA - FAT); a, b = hand(c, FAT), heavy(c, MOST)
+        return tuple(p + (q - p) * t for p, q in zip(a, (*b[:3], pull(c, MOST))))
     if w > EDGE:
         t = (w - EDGE) / (FAT - EDGE)
         a, b = (hand(c, EDGE), heavy(c, LAST))
@@ -63,10 +69,12 @@ def heavy(c, end):
     big = c.isupper() or c.isdigit()
     f = 0.9 if c == '4' else 1
     V, B, near = end[1 if big else 0]
+    if (end is MOST and c in LIGHTER) or (end is LAST and c in FINER and INK[1]): a, b = (LIGHTER if end is MOST else FINER)[c]; return (V * a, B * b, 4 / 3, 0)
     return (V * f, (near if c in CLOSE else B) * f, 4 / 3, 0)
 
+def pull(c, end=((188, 128, 107), (202, 143, 122), WIDE)): return pulled(c, end, INK[1])
 @cache
-def pull(c, end=((188, 128, 107), (202, 143, 122), WIDE)):
+def pulled(c, end, fine):
     if c.isdigit() and c != '0':
         return pull('0', end)
     if ord(c) in EMPTY or 8592 <= ord(c) <= 8703 or c in STILL:
@@ -111,6 +119,7 @@ def letter(c, w):
     if c.isdigit():
         wide = 488 * k + FIGURE - 488 - max(0, k - 1) * 110
         return (shifted(P[:-1] if c == '0' else P, (wide - 600 * k) / 2), wide)
+    if c == '↔' and w > FAT: P = [[[(300 + (x - 300) * 1.7, y) for x, y in e] for e in g] for g in P]
     if 8592 <= ord(c) <= 8703:
         return (P, 600)
     left, right = SIDES.get(c, ((44, 34), (44, 34)))
