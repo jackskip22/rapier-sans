@@ -1,6 +1,7 @@
-from mono.rules import EMPTY, characters as signs
+from mono.rules import EMPTY, LOOSE, RANGES, characters as signs
+from mono.world import script
 
-FAMILY, VERSION = 'Rapier Sans', '0.300'
+FAMILY, VERSION = 'Rapier Sans', '0.400'
 EM = 2000
 WEIGHTS = {100: 'Thin', 200: 'ExtraLight', 300: 'Light', 400: 'Regular', 500: 'Medium', 600: 'SemiBold', 700: 'Bold', 800: 'ExtraBold', 900: 'Black', 1000: 'ExtraBlack'}
 MASTERS = 100, 300, 400, 700, 900, 1000
@@ -15,4 +16,5 @@ SPARE = 2176, 788
 TALL, SMALL = 1420, 1060
 UNDER, STRIKE = (-200, 100), (636, 100)
 
-def characters(): return [c for c in signs() if not 0x2500 <= c < 0x25a0]
+def characters(*sets): return [c for c in signs(*sets) if not 0x2500 <= c < 0x25a0 and script(c) != 'terminal']
+def earlier(): return set(characters((RANGES,)))

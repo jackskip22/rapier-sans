@@ -326,20 +326,20 @@ def at_sign(s, V, B, e=0, upright=False):
 def section(s, c, V='62;76/140', B='60;66/98', e=0):
     z = s.z
     f = 0.915
-    cx, T, a = (z('265/300'), 430 * f, 31.7)
+    cx, T, a = (z('265/300'), 430 * f, z('27.5/29'))
     cy = 726 - T
     q = tan(radians(a))
-    m = z('132/130') * f
-    x1, x2 = (z('-30/-34'), z('70/76'))
-    way = [(z('139/157') + e, z('264/258') * f, 90), (0, T - z(B) / 2, 180), (-z('137/155') - e, z('295/291') * f, -90), (x1, m - q * x1, -a), (x2, m - q * x2, -a), (z('175/187') + e, -z('52/50') * f, -90)]
+    m = z('101.6/112') * f
+    x1, x2 = (z('-52/-50'), z('104/106'))
+    way = [(z('143/159') + e, z('227/222') * f, 90), (0, T - z(B) / 2, 180), (-z('141/157') - e, z('249/250') * f + e * 0.8, -90), (x1, m - q * x1, -a), (x2, m - q * x2, -a), (z('175/187') + e, -z('47/58') * f - e, -90)]
     at = places(solve([tuple((radians(v) if i == 2 else v for i, v in enumerate(n))) for n in way])[2], 101)[0][72]
     s.flow(V, B, *[(cx + x, cy + y, g) for x, y, g in way], (cx - at.real, cy - at.imag, -149), level=(1, 0))
     n = len(s.P)
     s.P += [[[(2 * cx - x, 2 * cy - y) for x, y in g] for g in k] for k in s.P[:n]]
 BARH = '74/132'
 
-def over(s, x0, x1, y):
-    h = s.z(BARH)
+def over(s, x0, x1, y, tall=BARH):
+    h = s.z(tall)
     y = s.z(y)
     s.box(s.z(x0), y - h / 2, s.z(x1), y + h / 2)
 
@@ -355,7 +355,7 @@ def Eth(s, c):
 @on('đ', '612/684')
 def dbar(s, c):
     d(s, c)
-    over(s, '330/300', '604/694', '628/628')
+    over(s, '330/300', '604/694', '628/631', '74/104')
 
 @on('Ħ', '753/767')
 def Hbar(s, c):
@@ -367,7 +367,7 @@ def Hbar(s, c):
 def hbar(s, c):
     pen.G['h'][0](s, 'h')
     beside(s, s.z('17/19'))
-    over(s, '4/2', '330/372', '628/628')
+    over(s, '4/2', '330/372', '628/631', '74/104')
 
 @on('Ł', '600/616')
 def Lslash(s, c):
