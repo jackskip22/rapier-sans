@@ -20,4 +20,4 @@ One file holds every weight from 100 to 1000, optical sizes that work by themsel
 .night { font-variation-settings: 'GRAD' -60 }
 ```
 
-Its numbers and signs are shared with [Gothic Web Mono](https://github.com/jackskip22/gothic-web).
+Its numbers and most of its signs are shared with [Gothic Web Mono](https://github.com/jackskip22/gothic-web).
