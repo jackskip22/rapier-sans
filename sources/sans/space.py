@@ -3,19 +3,41 @@ SMALL = 'abcdefghijklmnopqrstuvwxyz'
 HABIT = {100: [2, 16, -16, 9, -7, 2, 5, 9, 4, 8, -15, -10, 7, 5, 10, 11, -5, -28, -2, -5, 7, -4, 12, 6, 6, -36, -10, 0, 5, 7, -1, 12, 6, 4, 1, -13, 3, -2, -1, -1, -2, -1, 10, -1, -8, 12, 2, -6, 7, -6, -3, -21], 400: [2, 12, -9, 2, -2, 3, 0, 2, 2, 5, -18, 0, 2, 0, 6, 9, -4, -11, 2, -1, -1, -6, 1, -3, 5, -19, -5, -2, 5, 7, 0, 9, 3, 2, 1, -5, -1, -2, -3, -2, 0, -3, 8, -3, -4, 9, -3, -5, -2, -10, -3, -11], 1000: [2, 8, -4, 1, -2, 5, 0, 1, 0, 3, -16, 2, 0, -1, 1, 6, -2, 0, 0, 2, -1, -15, -2, -4, -2, -13, -1, 0, 3, 8, -1, 10, 3, 1, 1, -12, -1, -1, -1, 0, -1, -1, 8, -1, 1, 8, -4, -13, -6, -9, -12, -10]}
 EVEN = {100: [-5.487], 300: [-7.312], 400: [-8.094], 600: [-9.789], 878: [-9.594], 1000: [-10.615]}
 SIDE = {100: [44, -1, 8, 8, -1, -4, -14, 2, -3, -5, -9, -36, 9, 0, -6, -1, 8, -9, 7, -9, 6, -13, 3, 5, 5, -12, 11, 11, 0, 1, -8, -24, -29, 14, 1, -27, 14, 12, 12, 13, -6, 12, 9, -9, 6, -27, 7, -8, 4, 0, -4, -3], 300: [34, -7, 2, 2, -2, 2, 0, -5, -4, -5, -13, -16, 0, -6, -6, -7, 2, 0, 2, 5, 2, -13, 3, 3, 0, -3, 10, 4, 0, -3, -4, -9, -15, 4, 0, -22, 5, 3, 5, 6, -3, 6, 4, -5, 5, -11, 2, -8, 3, 2, -8, 2], 400: [32, -7, 2, 3, -3, 5, 7, -4, -6, -7, -16, -16, 0, -5, -5, -7, 2, 3, 1, 6, 3, -13, 4, 2, -1, -3, 8, 4, -1, -3, -4, -2, -11, 4, -3, -27, 5, 2, 5, 5, -4, 6, 4, -2, 3, -4, 2, -9, 3, 1, -9, 4], 600: [28, -7, 2, 2, 0, 5, 8, -5, -10, -10, -22, -10, -1, -6, -4, -7, 2, 5, 1, 9, 3, -10, 1, -2, 1, 3, 6, 3, -1, -4, -4, 1, -8, 4, -7, -27, 4, 1, 4, 4, -3, 5, 2, 1, 1, 0, 0, -7, 1, -3, -6, 8], 878: [32, -5, 0, 11, -2, -4, -2, 1, 2, 4, -45, -15, 6, -2, -4, -7, 7, 3, 2, 8, 11, -31, -11, -13, -7, 4, 5, 9, 0, -5, -8, -2, -15, 13, 5, -41, 11, 7, 10, 11, -6, 11, 4, 0, -2, -3, 5, -27, -16, -18, -25, 13], 1000: [28, -7, -2, 8, -2, -1, 2, -2, 3, 5, -45, -6, 3, -4, -4, -8, 5, 9, 2, 14, 7, -34, -16, -17, -10, 13, 4, 7, -1, -5, -8, 4, -14, 10, 6, -30, 7, 4, 8, 9, -6, 9, 2, 3, -4, 5, 3, -30, -22, -22, -28, 18]}
-NEAR, ELSE, CLOSE = 53, .2, .3
+NEAR, ELSE, CLOSE = (53, 0.2, 0.3)
+
 def between(table, w):
-    at = sorted(table); w = min(max(w, at[0]), at[-1]); i = max(0, min(len(at) - 2, sum(a <= w for a in at) - 1)); t = (w - at[i]) / (at[i + 1] - at[i]); return [p + (q - p) * t for p, q in zip(table[at[i]], table[at[i + 1]])]
-def push(d): return -1 / (max(d, -.08) + .1) ** 2
+    at = sorted(table)
+    w = min(max(w, at[0]), at[-1])
+    i = max(0, min(len(at) - 2, sum((a <= w for a in at)) - 1))
+    t = (w - at[i]) / (at[i + 1] - at[i])
+    return [p + (q - p) * t for p, q in zip(table[at[i]], table[at[i + 1]])]
+
+def push(d):
+    return -1 / (max(d, -0.08) + 0.1) ** 2
+
 def white(rows, move):
-    inside = [d + move for d in rows[0]]; outside = [d + move for d in rows[1]]; return (sum(map(push, inside)) + ELSE * sum(map(push, outside))) / (len(inside) + ELSE * len(outside)) + CLOSE * push(min(inside))
+    inside = [d + move for d in rows[0]]
+    outside = [d + move for d in rows[1]]
+    return (sum(map(push, inside)) + ELSE * sum(map(push, outside))) / (len(inside) + ELSE * len(outside)) + CLOSE * push(min(inside))
+
 def even(right, left, w):
-    far = 1.2; row = lambda r: min(right.get(r, 9e9), 9e9) + min(left.get(r, 9e9), 9e9); rows = [[min(row(r) / LOW, far) for r in range(0, NEAR + 1)], [min(row(r) / LOW, far) for r in (*range(-20, 0), *range(NEAR + 1, 76))]]
-    want = between(EVEN, w)[0]; lo, hi = -.4, .4
-    for _ in range(16): mid = (lo + hi) / 2; lo, hi = (mid, hi) if white(rows, mid) < want else (lo, mid)
+    far = 1.2
+    row = lambda r: min(right.get(r, 9000000000.0), 9000000000.0) + min(left.get(r, 9000000000.0), 9000000000.0)
+    rows = [[min(row(r) / LOW, far) for r in range(0, NEAR + 1)], [min(row(r) / LOW, far) for r in (*range(-20, 0), *range(NEAR + 1, 76))]]
+    want = between(EVEN, w)[0]
+    lo, hi = (-0.4, 0.4)
+    for _ in range(16):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if white(rows, mid) < want else (lo, mid)
     return (lo + hi) / 2 * LOW
-def habit(a, b, w): row = between(HABIT, w); return row[SMALL.index(a)] + row[26 + SMALL.index(b)]
+
+def habit(a, b, w):
+    row = between(HABIT, w)
+    return row[SMALL.index(a)] + row[26 + SMALL.index(b)]
+
 def sides(c, w):
     c = {'ı': 'i', 'ȷ': 'j'}.get(c, c)
-    if c not in SMALL or not SIDE: return 0, 0
-    row = between(SIDE, w); return row[26 + SMALL.index(c)], row[SMALL.index(c)]
+    if c not in SMALL or not SIDE:
+        return (0, 0)
+    row = between(SIDE, w)
+    return (row[26 + SMALL.index(c)], row[SMALL.index(c)])
