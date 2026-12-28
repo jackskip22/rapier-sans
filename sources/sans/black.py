@@ -15,7 +15,7 @@ def heavy(w): return w in LINES
 def round_(g):
     if len(g) != 4 or any(len(e) != 4 for e in g): return False
     xs, ys = zip(*[p for e in g for p in e]); return abs(max(xs) - min(xs) - max(ys) + min(ys)) < 1.5
-def dotted(c): return c in WIDE + '?¿÷' or c in KIND or c == '¨' or c.startswith('dot.cat') or any(m in normalize('NFD', c) for m in '\u0307\u0308')
+def dotted(c): return c in WIDE + '?¿÷' or c in KIND or c in '¨˙' or c.startswith('dot.cat') or any(m in normalize('NFD', c) for m in '\u0307\u0308')
 def ring(x0, y0, x1, y1): return [[(x0, y0), (x0, y1)], [(x0, y1), (x1, y1)], [(x1, y1), (x1, y0)], [(x1, y0), (x0, y0)]]
 def bar(x, wide, top, low, lean): d = (top - low) * lean; a, b = (d, 0) if lean > 0 else (0, -d); p = [(x + a, top), (x + a + wide, top), (x + b + wide, low), (x + b, low)]; return [[q, r] for q, r in zip(p, p[1:] + p[:1])]
 
@@ -269,18 +269,3 @@ def tucked(P, home, at, still):
     return out
 def drawn(P, by):
     side = max(x - y * SLANTED for e in P[0] for x, y in e); return [[[(x - by, y) if side - (x - y * SLANTED) < 2 else (x, y) for x, y in e] for e in P[0]], *P[1:]]
-def unlooped(P):
-    out = []
-    for g in P:
-        g = [list(e) for e in g]
-        for flip in (False, True):
-            for i, e in enumerate(g):
-                e = e[::-1] if flip else e; j = (i + (-1 if flip else 1)) % len(g); stem = g[j][::-1] if flip else g[j]
-                if len(e) < 4 or len(stem) > 2 or abs(stem[0][0] - stem[1][0]) > .01: continue
-                x, y = e[3]; side = 1 if e[0][0] > x else -1; t = next((k / 400 for k in range(1, 399) if (cut(e, k / 400)[1][0][0] - x) * side <= .5), None)
-                if t is None: continue
-                q = x, cut(e, t)[1][0][1]
-                if (q[1] - y) * (stem[1][1] - y) <= 0: continue
-                a, b = e[0]; part = [e[0], (a + (x - a) * .45, b), (a + (x - a) * .75, b + (q[1] - b) * .5), q]; g[i] = part[::-1] if flip else part; g[j] = [g[j][0], q] if flip else [q, g[j][1]]
-        out.append(g)
-    return out

@@ -4,6 +4,7 @@ from hashlib import sha256
 from unicodedata import normalize
 from multiprocessing import Pool
 from pathlib import Path
+import ots
 from fontTools.pens.boundsPen import BoundsPen
 from fontTools.ttLib import TTFont
 warnings.filterwarnings('ignore', category=RuntimeWarning)
@@ -25,7 +26,7 @@ from sans.rules import EMPTY, LINES, NEAR, earlier, LINE, LOOSE, MASTERS, SPARE,
 
 SIGNS = [chr(c) for c in characters() if c not in EMPTY]
 CUT = [c for c in SIGNS if c in SHARED and c not in SMALL and c not in GROWN and ord(c) not in LOOSE and c not in '!¡£14']
-SETTLED = {(False, 100): 'b49ce636ecb917a7', (False, 300): '0be3432d681be656', (False, 400): '68819f1951db23ff', (False, 700): '3bd7bedc4e3488d3', (True, 100): '79f5033a8f5b699f', (True, 300): '03c6774a7906c201', (True, 400): 'c8556f32e568dde6', (True, 700): 'f4a7919978f7872f'}
+SETTLED = {(False, 100): '5036275e6ef9ca21', (False, 300): 'eac2d7c0eed20db8', (False, 400): '982096065a3e0e16', (False, 700): 'a05f480ecd5b2629', (True, 100): '7d514db27aa48953', (True, 300): 'd41217498a74ac6f', (True, 400): '1ef7537c0630bc6b', (True, 700): '2fcd625ddb96de04'}
 def digest(w):
     look = sha256()
     for c in [c for c in [*SIGNS, *EXTRA] if normalize('NFD', SAME.get(c, c))[0] not in 'cC' and not (italic.ON and italic.leans(c) and hidden(SAME.get(c, c)))]: P, wide = bent(SAME.get(c, c), w); look.update(f'{c}{wide:.2f}{[[[(f"{x + 1e-7:.2f}", f"{y + 1e-7:.2f}") for x, y in e] for e in g] for g in P]}'.encode())
@@ -76,7 +77,7 @@ def outlines(value):
                 e = pts[-1] if i == len(pts) - 2 else ((q[0] + pts[i + 1][0]) / 2, (q[1] + pts[i + 1][1]) / 2); cur += [((1 - t) ** 2 * p[0] + 2 * t * (1 - t) * q[0] + t * t * e[0], (1 - t) ** 2 * p[1] + 2 * t * (1 - t) * q[1] + t * t * e[1]) for t in (j / 10 for j in range(1, 11))]; p = e
         elif op == 'closePath': out.append(cur)
     return out
-SHARP = '€¥$@&#%=+±≠≡₱₴₹₩₮₦₭₲₸₽₺₡₵₿£¢'
+SHARP = '™©®€¥$@&#%=+±≠≡₱₴₹₩₮₦₭₲₸₽₺₡₵₿£¢'
 def bright(c):
     from shapely.geometry import box
     out = []
@@ -145,19 +146,21 @@ def finished(style):
             if set(TTFont(here.parent / 'fonts/webfonts' / f'{name}.woff2').getBestCmap()) != set(held(part)): out.append(f'{name}: holds other letters')
     if len({font['hmtx'][cmap[ord(c)]][0] for c in '0123456789'}) > 1: out.append(f'{style}: the figures differ in width')
     if (font['hhea'].ascent, font['hhea'].descent) != LINE: out.append(f'{style}: the line is another')
-    return out + accents(here.parent / 'fonts/ttf' / f'RapierSans-{style}.ttf') + spoken(style)
-SAID = ('250 g 1/2 11/12', 'frac', None, '250 g ¹|slash.frac|two.dnom| ¹¹|slash.frac|one.dnom|two.dnom'), ('26/12/2026', 'frac', None, '26/12/2026'), ('m2', 'sups', None, 'ᵐ²'), ('H2O', 'subs', None, 'H₂O'), ('1st 1a 1o', 'ordn', None, '1ˢᵗ 1ª 1º'), ('l·l', None, 'ca', 'l|dot.cat|l'), ('l·l', None, None, 'l·l'), ('ffi', None, None, 'ffi'), ('ffi', 'ss01', None, 'f.roof|fi')
+    return out + accents(here.parent / 'fonts/ttf' / f'RapierSans-{style}.ttf') + spoken(style) + narrower(style)
+SAID = ('250 g 1/2 11/12', 'frac', None, '250 g ¹|slash.frac|two.dnom| ¹¹|slash.frac|one.dnom|two.dnom'), ('26/12/2026', 'frac', None, '26/12/2026'), ('m2', 'sups', None, 'ᵐ²'), ('H2O', 'subs', None, 'H₂O'), ('1st 1a 1o', 'ordn', None, '1ˢᵗ 1ª 1º'), ('l·l', None, 'ca', 'l|dot.cat|l'), ('l·l', None, None, 'l·l'), ('ffi', None, None, 'ffi'), ('ffi', 'ss01', None, 'f.roof|fi'), ('1971', 'tnum', None, '1971')
+def narrower(style): go = shaper(here.parent / 'fonts/ttf' / f'RapierSans-{style}.ttf'); wide = lambda f: sum(p[2] for p in go('11:11', f)[1]); return [] if 'UltraBlack' in style or wide('pnum') < wide('tnum') == wide(None) else [f'{style}: the fitted numbers are not narrower']
 def spoken(style):
     go = shaper(here.parent / 'fonts/ttf' / f'RapierSans-{style}.ttf')
     return [f'{style}: {text} with {feature or tongue} came as {came}' for text, feature, tongue, want in SAID if (came := ''.join(go(text, feature, tongue)[0])) != want.replace('|', '')]
 def parts():
     web = lambda name: TTFont(here.parent / 'fonts/webfonts' / f'RapierSans{name}.woff2'); near = {c for c in earlier() if c < 0x100 or c in NEAR}
     return [f'the web part {name} holds other letters or tables' for look in ('', 'Italic') for name, want in ((look + '-latin', near), (look + '-text', near), (look + '-more', earlier() - near)) for font in [web(name)] if set(font.getBestCmap()) != want or 'GSUB' in font]
+def sane(path): return [f'{path.name}: refused by the sanitizer'] if ots.sanitize(str(path), capture_output=True).returncode else []
 def heavy(w):
     wide = lambda g: (lambda xs: (min(xs), max(xs)))([x for e in g for x, _ in e]); outer, inner = map(wide, letter('☐', w)[0]); a, b = across(letter('l', w)[0], 300, 400); pen = inner[0] - outer[0]
     return [f'the box is not as heavy as the text at {w}, {pen:.0f} for {b - a:.0f}'] if w <= 700 and not .85 < pen / (b - a) < 1.15 else []
 if __name__ == '__main__':
-    with Pool() as pool: faults = parts() + sum(pool.map(points, [*SIGNS, *EXTRA], 8) + pool.map(heavy, MASTERS, 1) + pool.map(shared, CUT, 8) + pool.map(touching, MASTERS, 1) + pool.map(even_line, (300, 400, 600, 700), 1) + [kinship(), standing()] + pool.map(blocks, LINES, 1) + pool.map(courses, LINES, 1) + pool.map(settled, (100, 300, 400, 700), 1) + pool.map(lines, ULTRA, 8) + pool.map(bright, SHARP, 4) + pool.map(seams, [(k, w, size) for k in (False, True) for w in range(100, 1001, 50) for size in (8, 14, 72)], 1) + pool.map(finished, [close(styled(n, k)) for n in WEIGHTS.values() for k in (False, True)], 1), [])
+    with Pool() as pool: faults = parts() + sum(pool.map(sane, sorted(p for k in ('google', 'otf', 'ttf', 'variable', 'webfonts') for p in (here.parent / 'fonts' / k).iterdir())), []) + sum(pool.map(points, [*SIGNS, *EXTRA], 8) + pool.map(heavy, MASTERS, 1) + pool.map(shared, CUT, 8) + pool.map(touching, MASTERS, 1) + pool.map(even_line, (300, 400, 600, 700), 1) + [kinship(), standing()] + pool.map(blocks, LINES, 1) + pool.map(courses, LINES, 1) + pool.map(settled, (100, 300, 400, 700), 1) + pool.map(lines, ULTRA, 8) + pool.map(bright, SHARP, 4) + pool.map(seams, [(k, w, size) for k in (False, True) for w in range(100, 1001, 50) for size in (8, 14, 72)], 1) + pool.map(finished, [close(styled(n, k)) for n in WEIGHTS.values() for k in (False, True)], 1), [])
     with Pool(initializer=italic.use, initargs=(True,)) as pool: faults += sum(pool.map(points, [*SIGNS, *EXTRA], 8) + pool.map(touching, MASTERS, 1) + pool.map(dark, [w for w in MASTERS if w != 800], 1) + pool.map(settled, (100, 300, 400, 700), 1) + pool.map(figures, '0123456789ABCDEFGHIJKLMNOPQRSTUVXZБГДЖИЛПУФЦЧШЭЮЯΓΔΘΛΞΠΣΦΨΩ', 2), [])
     print(*faults, sep='\n') if faults else print(f'{len(characters())} characters, {len(CUT)} shared with Gothic Web Mono, {len(ACCENTED)} with an accent, {len(SAME)} by reference, nothing touches')
     sys.exit(bool(faults))

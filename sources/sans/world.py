@@ -113,17 +113,20 @@ def em(s, c):
     slash(s, c, m - d, X, m, 0, .93); slash(s, c, m + d, X, m, 0, .93)
 def tailed(s, c, letter, a, b): G[letter][0](s, letter); foot(s, c, a, b)
 on('Қ', '672/760')(lambda s, c: tailed(s, c, 'K', '540/530', '658/752')); on('қ', '604/712')(lambda s, c: tailed(s, c, 'к', '470/470', '590/704'))
+on('Ҳ', '640/772')(lambda s, c: tailed(s, c, 'X', '533;500/530', '610;610/764')); on('ҳ', '617/716')(lambda s, c: tailed(s, c, 'x', '482;448/470', '590;590/708'))
+on('Ҷ', '683/754')(lambda s, c: tailed(s, c, 'Ч', '482/440', '661/740')); on('ҷ', '579/661')(lambda s, c: tailed(s, c, 'ч', '394/364', '559/649'))
+on('Җ', '921/1088')(lambda s, c: tailed(s, c, 'Ж', '772;790/805', '890;890/1080')); on('җ', '785/950')(lambda s, c: tailed(s, c, 'ж', '640;655/670', '756;756/942'))
 on('Ң', '734/778')(lambda s, c: tailed(s, c, 'H', '535/469', '712/764')); on('ң', '594/666')(lambda s, c: tailed(s, c, 'н', '409/375', '574/654'))
 
 @on('Ч', '662/700')
-def che(s, c, wide='650/694', t='808/812', r='482/440', more='70/60'): post(s, c, r, 0, top(c)); shoulder(s, 0, 0, s.z(t) - s.z(top(c)), (wide, t), more)
+def che(s, c, wide='646/690', t='808/812', r='482/440', more='66/56'): post(s, c, r, 0, top(c)); shoulder(s, 0, 0, s.z(t) - s.z(top(c)), (wide, t), more)
 on('ч', '558/614')(lambda s, c: che(s, c, '558/614', '718/724', '394/364', 0))
 @on('Һ', '650/700')
-def shha(s, c): post(s, c, '92/62', 0, 710); shoulder(s, '14/8', '-84/-84', 0, None, '52/48')
-def tshe(s, c, low): lid(s, c, '12/8', '590/640'); post(s, c, '180/172', 0, 710); shoulder(s, '102/118', '-84/-84', low, None, '60/52')
+def shha(s, c): post(s, c, '92/62', 0, 710); shoulder(s, '16/10', '-84/-84', 0, None, '52/48')
+def tshe(s, c, low): lid(s, c, '12/8', '590/640'); post(s, c, '180/172', 0, 710); shoulder(s, '104/120', '-84/-84', low, None, '60/52')
 on('Ћ', '740/806')(lambda s, c: tshe(s, c, 0))
 @on('Ђ', '740/806')
-def dje(s, c): tshe(s, c, 0); hung(s, s.z('579/551'), '400/376', 61, DEEP)
+def dje(s, c): tshe(s, c, 0); hung(s, s.z('581/553'), '402/378', 61, DEEP)
 @on('ђ', '598/650')
 def dje_(s, c): G['ħ'][0](s, 'ħ'); hung(s, '434/400', '270/236', 61, DEEP)
 
@@ -224,8 +227,8 @@ def final(s, c): s.flow('62;86/190', '62;74/120', ('462/500', HI, 100), ('286/32
 @on('δ', '573/648')
 def delta(s, c): s.ring('44/32', '529/616', '-12', '430/436'); s.ring('109;132/231', '449;441/417', '49;65/112', '369;353/312', hole=True); s.flow('62;88/194', '61;76/118', ('480/540', '672/651', 180), ('320/350', '672/651', 180), ('156/188', '586/556', -90), ('330/350', '432/418', None), ('485.5/516.5', '205/210', -90))
 
-light.SELF |= set('ИкУΛΔβүҰұҚқЖжДдимΣχλЯя')
-SAME = {a: b for a, b in ALIKE.items() if a not in G}
+light.SELF |= set('ИкУΛΔβүҰұҚқҲҳҖҗЖжДдимΣχλЯя')
+SAME = {a: b for a, b in ALIKE.items() if a not in G} | {'ʼ': '’'}
 KIND = {}
 for c in [*G, *SAME]: KIND.setdefault(SAME.get(c, c), set()).add(script(ord(c)))
 def kinds(c): return KIND.get(SAME.get(c, c), set()) | {script(ord(c))}

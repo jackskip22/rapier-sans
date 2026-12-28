@@ -1,0 +1,197 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<designspace format="5.0">
+  <axes>
+    <axis tag="wght" name="Weight" minimum="100" maximum="1000" default="400">
+      <map input="100" output="100"/>
+      <map input="400" output="400"/>
+      <map input="700" output="700"/>
+      <map input="712.5" output="709.4375"/>
+      <map input="725" output="719.75"/>
+      <map input="737.5" output="730.9375"/>
+      <map input="750" output="743"/>
+      <map input="762.5" output="755.9375"/>
+      <map input="775" output="769.75"/>
+      <map input="787.5" output="784.4375"/>
+      <map input="800" output="800"/>
+      <map input="812.5" output="811.1875"/>
+      <map input="825" output="822.75"/>
+      <map input="837.5" output="834.6875"/>
+      <map input="850" output="847"/>
+      <map input="862.5" output="859.6875"/>
+      <map input="875" output="872.75"/>
+      <map input="887.5" output="886.1875"/>
+      <map input="900" output="900"/>
+      <map input="912.5" output="908.125"/>
+      <map input="925" output="917.5"/>
+      <map input="937.5" output="928.125"/>
+      <map input="950" output="940"/>
+      <map input="962.5" output="953.125"/>
+      <map input="975" output="967.5"/>
+      <map input="987.5" output="983.125"/>
+      <map input="1000" output="1000"/>
+      <map input="1000" output="1000"/>
+    </axis>
+    <axis tag="opsz" name="Optical Size" minimum="8" maximum="72" default="14">
+      <map input="8" output="8"/>
+      <map input="14" output="14"/>
+      <map input="24" output="43"/>
+      <map input="40" output="61"/>
+      <map input="72" output="72"/>
+    </axis>
+    <axis tag="GRAD" name="Grade" minimum="-100" maximum="100" default="0"/>
+  </axes>
+  <sources>
+    <source filename="RapierSans-Italic-100-14-0.ufoz" name="100 14 0" familyname="Rapier Sans" stylename="100 14 0">
+      <location>
+        <dimension name="Weight" xvalue="100"/>
+        <dimension name="Optical Size" xvalue="14"/>
+        <dimension name="Grade" xvalue="0"/>
+      </location>
+    </source>
+    <source filename="RapierSans-Italic-300-14-0.ufoz" name="300 14 0" familyname="Rapier Sans" stylename="300 14 0">
+      <location>
+        <dimension name="Weight" xvalue="300"/>
+        <dimension name="Optical Size" xvalue="14"/>
+        <dimension name="Grade" xvalue="0"/>
+      </location>
+    </source>
+    <source filename="RapierSans-Italic-400-14-0.ufoz" name="400 14 0" familyname="Rapier Sans" stylename="400 14 0">
+      <location>
+        <dimension name="Weight" xvalue="400"/>
+        <dimension name="Optical Size" xvalue="14"/>
+        <dimension name="Grade" xvalue="0"/>
+      </location>
+    </source>
+    <source filename="RapierSans-Italic-700-14-0.ufoz" name="700 14 0" familyname="Rapier Sans" stylename="700 14 0">
+      <location>
+        <dimension name="Weight" xvalue="700"/>
+        <dimension name="Optical Size" xvalue="14"/>
+        <dimension name="Grade" xvalue="0"/>
+      </location>
+    </source>
+    <source filename="RapierSans-Italic-800-14-0.ufoz" name="800 14 0" familyname="Rapier Sans" stylename="800 14 0">
+      <location>
+        <dimension name="Weight" xvalue="800"/>
+        <dimension name="Optical Size" xvalue="14"/>
+        <dimension name="Grade" xvalue="0"/>
+      </location>
+    </source>
+    <source filename="RapierSans-Italic-900-14-0.ufoz" name="900 14 0" familyname="Rapier Sans" stylename="900 14 0">
+      <location>
+        <dimension name="Weight" xvalue="900"/>
+        <dimension name="Optical Size" xvalue="14"/>
+        <dimension name="Grade" xvalue="0"/>
+      </location>
+    </source>
+    <source filename="RapierSans-Italic-1000-14-0.ufoz" name="1000 14 0" familyname="Rapier Sans" stylename="1000 14 0">
+      <location>
+        <dimension name="Weight" xvalue="1000"/>
+        <dimension name="Optical Size" xvalue="14"/>
+        <dimension name="Grade" xvalue="0"/>
+      </location>
+    </source>
+    <source filename="RapierSans-Italic-400-8-0.ufoz" name="400 8 0" familyname="Rapier Sans" stylename="400 8 0">
+      <location>
+        <dimension name="Weight" xvalue="400"/>
+        <dimension name="Optical Size" xvalue="8"/>
+        <dimension name="Grade" xvalue="0"/>
+      </location>
+    </source>
+    <source filename="RapierSans-Italic-400-72-0.ufoz" name="400 72 0" familyname="Rapier Sans" stylename="400 72 0">
+      <location>
+        <dimension name="Weight" xvalue="400"/>
+        <dimension name="Optical Size" xvalue="72"/>
+        <dimension name="Grade" xvalue="0"/>
+      </location>
+    </source>
+    <source filename="RapierSans-Italic-400-14-100.ufoz" name="400 14 100" familyname="Rapier Sans" stylename="400 14 100">
+      <location>
+        <dimension name="Weight" xvalue="400"/>
+        <dimension name="Optical Size" xvalue="14"/>
+        <dimension name="Grade" xvalue="100"/>
+      </location>
+    </source>
+    <source filename="RapierSans-Italic-400-14--100.ufoz" name="400 14 -100" familyname="Rapier Sans" stylename="400 14 -100">
+      <location>
+        <dimension name="Weight" xvalue="400"/>
+        <dimension name="Optical Size" xvalue="14"/>
+        <dimension name="Grade" xvalue="-100"/>
+      </location>
+    </source>
+    <source filename="RapierSans-Italic-700-72-0.ufoz" name="700 72 0" familyname="Rapier Sans" stylename="700 72 0">
+      <location>
+        <dimension name="Weight" xvalue="700"/>
+        <dimension name="Optical Size" xvalue="72"/>
+        <dimension name="Grade" xvalue="0"/>
+      </location>
+    </source>
+    <source filename="RapierSans-Italic-800-72-0.ufoz" name="800 72 0" familyname="Rapier Sans" stylename="800 72 0">
+      <location>
+        <dimension name="Weight" xvalue="800"/>
+        <dimension name="Optical Size" xvalue="72"/>
+        <dimension name="Grade" xvalue="0"/>
+      </location>
+    </source>
+    <source filename="RapierSans-Italic-900-72-0.ufoz" name="900 72 0" familyname="Rapier Sans" stylename="900 72 0">
+      <location>
+        <dimension name="Weight" xvalue="900"/>
+        <dimension name="Optical Size" xvalue="72"/>
+        <dimension name="Grade" xvalue="0"/>
+      </location>
+    </source>
+    <source filename="RapierSans-Italic-1000-72-0.ufoz" name="1000 72 0" familyname="Rapier Sans" stylename="1000 72 0">
+      <location>
+        <dimension name="Weight" xvalue="1000"/>
+        <dimension name="Optical Size" xvalue="72"/>
+        <dimension name="Grade" xvalue="0"/>
+      </location>
+    </source>
+  </sources>
+  <instances>
+    <instance familyname="Rapier Sans" stylename="Thin Italic" postscriptfontname="RapierSans-ThinItalic">
+      <location>
+        <dimension name="Weight" xvalue="100"/>
+      </location>
+    </instance>
+    <instance familyname="Rapier Sans" stylename="ExtraLight Italic" postscriptfontname="RapierSans-ExtraLightItalic">
+      <location>
+        <dimension name="Weight" xvalue="200"/>
+      </location>
+    </instance>
+    <instance familyname="Rapier Sans" stylename="Light Italic" postscriptfontname="RapierSans-LightItalic">
+      <location>
+        <dimension name="Weight" xvalue="300"/>
+      </location>
+    </instance>
+    <instance familyname="Rapier Sans" stylename="Italic" postscriptfontname="RapierSans-Italic">
+      <location>
+        <dimension name="Weight" xvalue="400"/>
+      </location>
+    </instance>
+    <instance familyname="Rapier Sans" stylename="Medium Italic" postscriptfontname="RapierSans-MediumItalic">
+      <location>
+        <dimension name="Weight" xvalue="500"/>
+      </location>
+    </instance>
+    <instance familyname="Rapier Sans" stylename="SemiBold Italic" postscriptfontname="RapierSans-SemiBoldItalic">
+      <location>
+        <dimension name="Weight" xvalue="600"/>
+      </location>
+    </instance>
+    <instance familyname="Rapier Sans" stylename="Bold Italic" postscriptfontname="RapierSans-BoldItalic">
+      <location>
+        <dimension name="Weight" xvalue="700"/>
+      </location>
+    </instance>
+    <instance familyname="Rapier Sans" stylename="ExtraBold Italic" postscriptfontname="RapierSans-ExtraBoldItalic">
+      <location>
+        <dimension name="Weight" xvalue="800"/>
+      </location>
+    </instance>
+    <instance familyname="Rapier Sans" stylename="Black Italic" postscriptfontname="RapierSans-BlackItalic">
+      <location>
+        <dimension name="Weight" xvalue="900"/>
+      </location>
+    </instance>
+  </instances>
+</designspace>

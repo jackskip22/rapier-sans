@@ -1,0 +1,12 @@
+sources:
+  - ufo/RapierSans.designspace
+  - ufo/RapierSans-Italic.designspace
+familyName: Rapier Sans
+axisOrder:
+  - GRAD
+  - opsz
+  - wght
+  - ital
+buildStatic: false
+buildOTF: false
+buildWebfont: false

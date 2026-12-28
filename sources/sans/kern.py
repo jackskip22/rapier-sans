@@ -1,3 +1,4 @@
+from functools import cache
 import numpy as np
 from unicodedata import normalize
 from .italic import kin
@@ -13,9 +14,13 @@ STEP, LOW, HIGH, FAR = 10, -16, 75, 9e3
 WORD, TITLE, WHOLE, FOOT, HEAD = slice(16, 69), slice(16, 87), slice(4, 88), slice(16, 27), slice(62, 87)
 CAP, PULL, FLOOR, MOST, DEEPEST = 210, .7, 46, 150, 260
 PAIRED = [c for c in G if c.isalpha()] + list('.,:;!?’‘”“\'"()')
-BESIDE = '?!)’”'
-ROUGH = '0123456789"\'‘“(.,:;'
-UNDER = '\u0326', '\u0327', '\u0328'
+BANDS = {**dict.fromkeys('-–', slice(58, 74)), '—': None, **dict.fromkeys('«»‹›', slice(38, 78)), '*': slice(71, 101), **dict.fromkeys('/\\[]{}_', None)}
+ROOMY, DRAWN = 40, .32
+LONG = '0123456789-–'
+BOTH = [*PAIRED, *BANDS, *LONG[:10]]
+BESIDE = '?!)’”]}'
+ROUGH = '0123456789"\'‘“(.,:;[{'
+UNDER = '\u0326', '\u0327', '\u0328', '\u0331'
 
 def profile(c, w):
     P, wide = bent(SAME.get(c, c), w); lo, hi = {}, {}
@@ -29,13 +34,28 @@ def profile(c, w):
                     for v in ((x, x0, x1) if a == b else (x,)): lo[r] = min(lo.get(r, 1e9), v); hi[r] = max(hi.get(r, -1e9), v)
     return {r: wide - x for r, x in hi.items()}, lo
 def white(R, L, rows, cap=CAP): return np.minimum(np.minimum(R, cap) + np.minimum(L, cap), cap)[rows].mean()
-def near(R, L): return min((R[max(0, d):len(R) + min(0, d)] + L[max(0, -d):len(L) + min(0, -d)] + abs(d) * 4).min() for d in range(-4, 5))
+@cache
+def windows(n): i, d = np.arange(n), np.arange(-4, 5)[:, None]; r, l = i + np.maximum(0, d), i + np.maximum(0, -d); return np.minimum(r, n), np.minimum(l, n), np.where((r < n) & (l < n), abs(d) * 4, FAR * 9)
+def near(R, L): r, l, more = windows(len(R)); return (np.append(R, 0)[r] + np.append(L, 0)[l] + more).min()
 
 def rows(pair, low=LOW, high=HIGH): return [np.array([d.get(r, FAR) for r in range(low, high)], float) for d in pair]
+def signed():
+    for a in [*PAIRED, *BANDS]:
+        for b in [*PAIRED, *BANDS]:
+            if (a in BANDS or b in BANDS) and a != b and not (a in '-–—' and b in '-–—'): yield a, b
+def placed(S, w):
+    out, far = {k: round(max(0, reach(S[k[0]][0], S[k[1]][1]))) if w == 1000 else 0 for c in LONG for k in ((c, '—'), ('—', c))}, 420
+    for a, b in signed():
+        R, L = S[a][0], S[b][1]; letter, sign = (b, a) if a in BANDS else (a, b); k, band = 0, BANDS[sign]
+        if letter.isalpha() and band:
+            like = 'H' if letter.isupper() else 'n'; home = white(R, S[like][1], band, far) if a in BANDS else white(S[like][0], L, band, far); k = max(min((home - white(R, L, band, far)) * DRAWN, 0), -62 * (1.5 if w == 1000 else 1))
+        k = max(k, reach(R, L) if w == 1000 else ROOMY * (1 if w < 700 else .8) - near(R, L)); out[a, b] = round(k) if abs(k) >= 4 or k > 0 and w == 1000 else 0
+    return out
 def pairs(w):
     if w == 800: a, b, c = (pairs(v) for v in (700, 880, 900)); return {k: line if abs(line - (a[k] + b[k]) / 2) < 5 or k[0] in WIDE or k[1] in WIDE else round((a[k] + b[k]) / 2) for k in a for line in [(a[k] + c[k]) / 2]}
-    sides = {c: profile(c, w) for c in PAIRED}; S = {c: rows(pair) for c, pair in sides.items()}
-    if w == 1000: return tight({c: rows(pair, -19) for c, pair in sides.items()})
+    sides = {c: profile(c, w) for c in BOTH}; S = {c: rows(pair) for c, pair in sides.items()}
+    signs = placed({c: rows(pair, -30) for c, pair in sides.items()}, w)
+    if w == 1000: return tight({c: rows(pair, -19) for c, pair in sides.items()}) | signs
     w = old(w)
     word, title = white(S['n'][0], S['o'][1], WORD), white(S['H'][0], S['O'][1], TITLE); floor = FLOOR * (1 - (w - 400) / 500 * .35); out = {}
     big = lambda c: c.isupper() or c.isdigit()
@@ -51,9 +71,10 @@ def pairs(w):
     low = [c for c in PAIRED if c in SMALL or c.islower() and ord(c) > 0x370]; gap = {(a, b): even(sides[a][0], sides[b][1], w) - habit(kin(a), kin(b), w) for a in low for b in low if meet(a, b)}
     rest = sum(gap[p] for p in (('n', 'n'), ('n', 'o'), ('o', 'n'), ('o', 'o'))) / 4 if w <= 700 else 0
     for p, k in gap.items():
-        a, b = p; k = min(max((k - rest) * (.9 if w <= 700 else 1), floor - near(S[a][0], S[b][1])), 70); out[p] = round(k) if abs(k) >= 4 else 0
+        a, b = p; least = FLOOR if b == 'g' and w > 700 else floor; k = min(max((k - rest) * (.9 if w <= 700 else 1), least - near(S[a][0], S[b][1])), 70); out[p] = round(k) if abs(k) >= 4 else 0
         if a in 'tf' and b in 'tf': out[p] = -round(min(S[a][0] + S[b][1])) - 6
-    return out
+        elif w > 700 and {root(a), root(b)} & set('vwxyz'): out[p] -= round(max(0, min((white(S[a][0] + out[p], S[b][1], WORD) - 155) * .5, near(S[a][0], S[b][1]) + out[p] - least - 10)))
+    return out | signs
 def reach(R, L, G=32):
     k = -9e3
     for d in range(-4, 5): r = (R[max(0, d):len(R) + min(0, d)] + L[max(0, -d):len(L) + min(0, -d)]).min(); k = max(k, max(0, G * G - max(0, abs(d) - 1) ** 2 * 100) ** .5 - r)

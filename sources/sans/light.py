@@ -159,7 +159,9 @@ def flat_e(P):
 
 def whole_eth(P):
     return [[[(x, 184.3 if i == 2 and abs(y - 208) < 0.2 else y) for x, y in e] for e in g] for i, g in enumerate(P)]
-AFTER = {'e': flat_e, 'ð': whole_eth}
+def flat_schwa(P):
+    return [[[(x, 262 if 261 < y < 263 else y) for x, y in e] for e in g] for g in P]
+AFTER = {'ә': flat_schwa, 'e': flat_e, 'ð': whole_eth}
 
 @light('&')
 def and_(s, c, m):
@@ -176,6 +178,10 @@ def sharp(s, c, m):
     V = m(62, 22)
     B = m(60, 21)
     shapes.eszett(s, c, V, B, (84 - V) / 2, (75 - B) / 2)
+
+@light('ẞ')
+def cap_sharp(s, c, m):
+    shapes.cap_eszett(s, c, (m(62, 22), m(62, 21), m(123, 110), m(397, 393), m(543, 536), m(78, 27), m(288, 292), m(518, 520), m(324, 320), m(368, 364), m(569, 581), m(199, 195), m(344, 338), m(15, 2)))
 
 @light('§')
 def sect(s, c, m):

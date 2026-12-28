@@ -1,6 +1,6 @@
 {
   "name": "rapier-sans",
-  "version": "0.5.0",
+  "version": "1.0.0",
   "description": "A geometric sans from Thin to Ultra Black",
   "license": "OFL-1.1",
   "repository": {
@@ -13,6 +13,7 @@
   "files": [
     "rapier-sans.css",
     "fonts",
+    "!fonts/google",
     "OFL.txt"
   ]
 }
