@@ -13,22 +13,29 @@ from fontTools.ttLib.tables.ttProgram import Program
 from fontTools.ttLib.tables.TupleVariation import TupleVariation
 from fontTools.varLib import build as merge, instancer
 from fontTools.ttLib import TTFont, newTable
+from mono import features as marks
+from copy import deepcopy
+from fontTools.ttLib.tables import otTables
+from fontTools.varLib.featureVars import addFeatureVariations
 from mono.features import SCRIPTS, capital, composed, local, middle, placed, stacked
 from string import ascii_letters as LETTERS
 from mono.files import ACCENTS, between, cut, otf, ranges
 from fontTools.otlLib.builder import buildStatTable
 from make import overlaps, pages, unhinted
-from .features import figures, fitted
+from .features import TURKISH, dutch, figures, fitted
 from mono.build import joined as close, slanted, styled
 from mono.lean import STEP
-from . import italic
+from . import circled, italic
 from .ufo import write
-from .kern import apart, joined, pairs, rules
+from .kern import aired, root, apart, joined, pairs, rules
+from .wed import BELOW, FEET, made as made_
 from .world import SAME, script
 from mono.world import STRESSED
-from .letters import EXTRA, PIECES, letter, placed as spots, shaped
-from .rules import PACE, SHUT, BETWEEN, EDGES, EM, EMPTY, FAMILY, GRADES, LINE, LOOSE, MASTERS, NEAR, SIZES, SMALL, SPARE, STRIKE, TALL, UNDER, VERSION, WEIGHTS, WIDER, characters, earlier
+from .pen import sized
+from .letters import BARE, EXTRA, PIECES, letter, placed as spots, shaped
+from .rules import inked, WIDE_AIR, PACE, BETWEEN, EDGES, EM, EMPTY, FAMILY, GRADES, LARGE, LINE, LOOSE, MASTERS, NEAR, SIZES, SMALL, SPARE, STRIKE, TALL, TEXT, UNDER, VERSION, WEIGHTS, WIDER, characters, earlier
 
+marks.UNDER += ''.join(BELOW)
 PLAIN = FAMILY.replace(' ', '')
 ENDS = min(WEIGHTS), max(WEIGHTS)
 CLOSE = .45
@@ -101,27 +108,27 @@ def joint(c, drawn, names):
     return out
 
 def titled(fb, look):
-    fb.setupNameTable(dict(copyright=f'Copyright 2026 The Rapier Sans Project Authors ({HOME})', familyName=FAMILY, styleName=look, uniqueFontIdentifier=f'{PLAIN}-{close(look)} {VERSION}', fullName=f'{FAMILY} {look}', version='Version ' + VERSION, psName=f'{PLAIN}-{close(look)}', designer='Jack Skipworth', vendorURL='https://rapier.website', licenseDescription=LICENSE, licenseInfoURL='https://openfontlicense.org'))
+    fb.setupNameTable(dict(copyright=f'Copyright 2026 The Rapier Sans Project Authors ({HOME})', familyName=FAMILY, styleName=look, uniqueFontIdentifier=f'{PLAIN}-{close(look)} {VERSION}', fullName=f'{FAMILY} {look}', version='Version ' + VERSION, psName=f'{PLAIN}-{close(look)}', designer='Jack Skipworth', vendorURL='https://rapier.website', licenseDescription=LICENSE, licenseInfoURL='https://openfontlicense.org'), mac=False)
 
-def anchored(c): return c == '◌' or c.isalpha() and (ord(c) < 0x250 or 0x370 <= ord(c) < 0x530) and len(normalize('NFD', c)) == 1 and c not in 'ªº'
-def places(): return [(w, 14, 0) for w in MASTERS] + [(400, *edge) for edge in EDGES] + [(w, SHUT[1], 0) for w in MASTERS if w >= 700]
-def edge(w, size, grade): return (0, 0) if (w, size) == SHUT else EDGES.get((size, grade), (0, 0))
+def anchored(c): return not made_(c) and c != '\u0374' and (c == '◌' or c.isalpha() and (ord(c) < 0x250 or 0x370 <= ord(c) < 0x530) and len(normalize('NFD', c)) == 1 and c not in 'ªº')
+def standing(at, names): return at | {c: at[b[0]] for c in names if c > 'Ḁ' and len(b := normalize('NFD', c)) == 2 and b[1] in FEET and b[0] in at}
+def places(): return [(w, TEXT, 0) for w in MASTERS] + [(400, *edge) for edge in EDGES if edge[1] or edge[0] < TEXT] + [(w, LARGE, 0) for w in MASTERS]
+def edge(w, size, grade): sized(size < LARGE and w < 900); more, air = EDGES[size, grade] if w < 900 else (0, 0); return more, air + WIDE_AIR.get(w, 0) / 2
 
 def eased():
     way = {}
     for a, k in PACE.items(): b = MASTERS[MASTERS.index(a) + 1]; way |= {a + (b - a) * t: a + (b - a) * (k * t + (1 - k) * t * t) for t in (0, .125, .25, .375, .5, .625, .75, .875, 1)}
     return way
-def pushed(c, w):
-    P, wide = letter(c, w); air = EDGES[SHUT[1], 0][1]; return ([[[(x + air, y) for x, y in e] for e in g] for g in P] if wide else P), wide
-def looks(c): return c, [letter(c, w) if (size, grade) == (14, 0) else pushed(c, w) if (w, size) == SHUT else shaped(c, w, *edge(w, size, grade), still=grade != 0) for w, size, grade in places()]
+def looks(c): return c, [shaped(c, inked(w), *edge(w, size, grade), still=grade != 0) for w, size, grade in places()]
 def spaced(place):
-    w, size, grade = place; more, air = edge(*place) if not grade else (0, 0); kern = joined(pairs(w + more), air); return kern, apart(w + more, kern, air)
+    w, size, grade = place; more, air = edge(*place); more *= not grade; w = inked(w)
+    if size == TEXT and w >= 900: return None
+    if w not in WIDE_AIR: kern = joined(pairs(w + more), air); return kern, apart(w + more, kern, air)
+    air -= WIDE_AIR[w] / 2; kern = joined(pairs(w + more), air); new = aired(kern, w); pair = lambda k: (root(k[0]), root(k[1]))
+    return new, {k: (own + new[pair(k)] - kern[pair(k)] if pair(k) in kern and own == kern[pair(k)] else own, extra) for k, (own, extra) in apart(w + more, kern, air).items()}
 
 def level(tight):
-    at = places(); home, large_ = tight[at.index((400, 14, 0))], tight[at.index((400, SHUT[1], 0))]; two = lambda v: round(sum(v) * (EM // 1000))
-    for i, (w, size, _) in enumerate(at):
-        if size == SHUT[1] and w not in (400, SHUT[0]): mine = tight[at.index((w, 14, 0))]; tight[i] = {k: v + large_[0][k] - home[0][k] for k, v in mine[0].items()}, {k: ((two(v) + two(large_[1][k]) - two(home[1][k])) / (EM // 1000), 0) for k, v in mine[1].items()}
-    return tight
+    at = places(); return [k or tight[at.index((p[0], LARGE, 0))] for k, p in zip(tight, at)]
 def wholly(): return f"{PLAIN}{'-Italic' if italic.ON else ''}[GRAD,opsz,wght].ttf"
 
 def paced(w): way = eased(); a = max((v for v in way if v <= w), default=w); b = min((v for v in way if v >= w), default=w); return w if w < min(PACE) else way[a] if a == b else way[a] + (way[b] - way[a]) * (w - a) / (b - a)
@@ -129,25 +136,26 @@ def whole(P): return [[e for e in g if any(abs(p - q) > .01 for r in e for p, q 
 def exact(task): c, looks = task; at = [places().index((w, 14, 0)) for w in (900, 1000)]; g = glyphs([large(P) for P, _ in looks], at); return named(c), [list(g[i].coordinates) for i in at] if g[0].numberOfContours else None
 def single(task):
     out, weight, style, drawn, true = task; name = f'{PLAIN}-{close(styled(style, italic.ON))}'; ttf = out / 'fonts/ttf' / f'{name}.ttf'; fixed(TTFont(out / 'fonts/variable' / wholly(), recalcTimestamp=False), weight, style, true).save(ttf)
+    if weight == 100: drawn = drawn | {a: drawn[b] for a, b in BARE.items() if a in drawn}
     otf(ttf, {c: [whole(between(look, MASTERS, paced(weight)))] for c, look in drawn.items()}, (weight,), weight, out / 'fonts/otf' / f'{name}.otf', BIG); [cut(own(TTFont(ttf, recalcTimestamp=False), part), out / 'fonts/webfonts' / f'{name}{end}.woff2', held(part), ('*',) if part == 'all' else ('kern',)) for part, end in PARTS.items()]
 
 def made():
     with Pool() as pool: return dict(pool.map(looks, [*map(chr, characters()), *EXTRA], 8)), level(pool.map(spaced, places(), 1))
 
-def masters(drawn, tight, whole=True):
-    at = places(); drawn = drawn if whole else {c: look for c, look in drawn.items() if len(c) == 1 and ord(c) in earlier()}
+def masters(drawn, tight):
+    at = places()
     names = {c: c if len(c) > 1 else named(c) if c != ' ' else 'space' for c in drawn}; cmap = {ord(c): n for c, n in names.items() if len(c) == 1}; plain = {c: n for c, n in names.items() if len(c) == 1}; kern = [k for k, _ in tight]; used = [k for k in kern[0] if all(c in names for c in k) and any(one[k] for one in kern)]; beside = [k for k in tight[0][1] if all(c in names for c in k) and any(more[k][1] >= 1 for _, more in tight)]
     frame = [[[a, b] for a, b in zip(r, r[1:] + r[:1])] for r in ([(80, 0), (80, 710), (520, 710), (520, 0)], [(140, 60), (460, 60), (460, 650), (140, 650)])]
-    shapes = {'.notdef': glyphs([large(frame)] * len(at))} | {names[c]: joint(c, drawn, names) if c in PIECES else [pointed(names[SAME[c]]) for _ in at] if c in SAME else glyphs([large(look[0]) for look in looks], [i for i, p in enumerate(at) if p[0] >= 900]) for c, looks in drawn.items()}
+    shapes = {'.notdef': glyphs([large(frame)] * len(at))} | {names[c]: joint(c, drawn, names) if c in PIECES else [pointed(names[SAME[c]]) for _ in at] if SAME.get(c) in names else glyphs([large(look[0]) for look in looks], [i for i, p in enumerate(at) if p[0] >= 900]) for c, looks in drawn.items()}
     for i, (weight, size, grade) in enumerate(at):
-        fb = FontBuilder(EM, isTTF=True); fb.setupGlyphOrder(list(shapes)); fb.setupCharacterMap(cmap); made = {n: g[i] for n, g in shapes.items()}; fb.setupGlyf(made)
+        air = edge(weight, size, grade)[1]; fb = FontBuilder(EM, isTTF=True); fb.setupGlyphOrder(list(shapes)); fb.setupCharacterMap(cmap); made = {n: g[i] for n, g in shapes.items()}; fb.setupGlyf(made)
         for g in made.values(): g.recalcBounds(fb.font['glyf'])
         wide = {'.notdef': 600 * EM // 1000} | {names[c]: round(looks[i][1] * BIG) for c, looks in drawn.items()}
         fb.setupHorizontalMetrics({n: (wide[n], g.xMin if g.numberOfContours else 0) for n, g in made.items()}); fb.setupHorizontalHeader(ascent=LINE[0], descent=LINE[1]); titled(fb, styled(WEIGHTS.get(weight, 'Black'), italic.ON))
-        fb.setupOS2(version=4, sTypoAscender=LINE[0], sTypoDescender=LINE[1], sTypoLineGap=0, usWinAscent=SPARE[0], usWinDescent=SPARE[1], usWeightClass=weight, fsType=0, sxHeight=SMALL, sCapHeight=TALL, yStrikeoutPosition=STRIKE[0], yStrikeoutSize=STRIKE[1], fsSelection=0xC0)
+        fb.setupOS2(version=4, sTypoAscender=LINE[0], sTypoDescender=LINE[1], sTypoLineGap=0, usWinAscent=SPARE[0], usWinDescent=SPARE[1], usWeightClass=weight, fsType=0, sxHeight=SMALL, sCapHeight=TALL, yStrikeoutPosition=STRIKE[0], yStrikeoutSize=STRIKE[1], fsSelection=0x1C0)
         pages(fb.font); unhinted(fb.font); fb.setupPost(underlinePosition=UNDER[0], underlineThickness=UNDER[1]); fb.updateHead(fontRevision=float(VERSION), created=3880864800, modified=3880864800); slanted(fb.font, italic.ON); by = STEP if italic.ON else 0
-        gpos = rules(kern[i], used, plain | {c: names[c] for c in ('f.roof', 't.floor') if c in names}, EM // 1000, [(a, b, sum(tight[i][1][a, b])) for a, b in beside]) + ('\n' + placed(plain, stacked({c: spots(c, weight) for c in plain if anchored(c)}, plain) | {c: (-290, 530 if ord(c) < 0x320 else 0) for c in plain if ord(c) in LOOSE}, BIG, by) + capital(plain, lambda c: middle(drawn[c][i][0]), BIG, by) + fitted(names, drawn['0'][i if not grade else at.index((400, 14, 0))], weight) if whole else ''); gsub = SCRIPTS + composed(plain) + local(names, ('dot.cat', 'dot.cat.cap')) + figures(names) if whole else ''
-        addOpenTypeFeaturesFromString(fb.font, gpos); whole and addOpenTypeFeaturesFromString(fb.font, gsub, tables={'GSUB', 'name'}); yield (weight, size, grade), fb.font, gsub + gpos
+        gpos = rules(kern[i], used, plain | {c: names[c] for c in ('f.roof', 't.floor', 'zero.zero') if c in names}, EM // 1000, [(a, b, sum(tight[i][1][a, b])) for a, b in beside]) + ('\n' + placed(plain, standing(stacked({c: tuple((x + air, y) for x, y in spots(c, inked(weight))) for c in plain if anchored(c)}, plain), plain) | {c: (-290, 530 if ord(c) < 0x320 else 0) for c in plain if ord(c) in LOOSE}, BIG, by) + capital(plain, lambda c: middle(drawn[c][i][0]), BIG, by) + fitted(names, drawn['0'][i if not grade else at.index((400, 14, 0))], weight) if whole else ''); gsub = SCRIPTS + ''.join(f'languagesystem latn {t};\n' for t in TURKISH) + composed(plain) + dutch(local(names, ('dot.cat', 'dot.cat.cap')), names) + figures(names) if whole else ''
+        addOpenTypeFeaturesFromString(fb.font, gpos); addOpenTypeFeaturesFromString(fb.font, gsub, tables={'GSUB', 'name'}); yield (weight, size, grade), fb.font, gsub + gpos
 
 def single_points(table):
     for name in table.keys():
@@ -186,27 +194,40 @@ def fixed(font, weight, style, true):
     for name, (a, b) in (true if weight >= 900 else {}).items():
         g = out['glyf'][name]; t = (paced(weight) - 900) / 100; mid = [(x + (u - x) * t, y + (v - y) * t) for (x, y), (u, v) in zip(a, b, strict=True)]
         g.coordinates = GlyphCoordinates(seated(mid, g.flags, g.endPtsOfContours) if 0 < t < 1 else a if t == 0 else b); g.recalcBounds(out['glyf']); out['hmtx'][name] = out['hmtx'][name][0], g.xMin
+    if weight == 100:
+        cmap = out.getBestCmap()
+        for a, b in BARE.items(): out['glyf'][cmap[ord(a)]] = deepcopy(out['glyf'][cmap[ord(b)] if len(b) == 1 else b])
     del out['STAT']; out['name'].names = [n for n in out['name'].names if n.nameID < 25 and n.nameID not in (16, 17)]; plain = style in ('Regular', 'Bold'); own, style = style, styled(style, italic.ON)
     for n, text in ((1, FAMILY if plain else f'{FAMILY} {own}'), (2, style if plain else styled('Regular', italic.ON)), (3, f'{PLAIN}-{close(style)} {VERSION}'), (4, f'{FAMILY} {style}'), (6, f'{PLAIN}-{close(style)}')): out['name'].setName(text, n, 3, 1, 0x409)
     if not plain: out['name'].setName(FAMILY, 16, 3, 1, 0x409); out['name'].setName(style, 17, 3, 1, 0x409)
-    out['OS/2'].usWeightClass = weight; out['OS/2'].fsSelection = 0xA0 if own == 'Bold' else 0xC0; out['head'].macStyle = int(own == 'Bold'); slanted(out, italic.ON); single_points(out['glyf']); removeOverlaps(out); tidy(out['glyf']); overlaps(out); return out
+    out['OS/2'].usWeightClass = weight; out['OS/2'].fsSelection = 0x1A0 if own == 'Bold' else 0x1C0; out['head'].macStyle = int(own == 'Bold'); slanted(out, italic.ON); single_points(out['glyf']); removeOverlaps(out); tidy(out['glyf']); overlaps(out); return out
 
+def lines(font):
+    cmap, glyphs = font.getBestCmap(), {*font.getGlyphOrder()}; over = {cmap[ord(a)]: cmap[ord(b)] if len(b) == 1 else b for a, b in BARE.items() if ord(a) in cmap and (len(b) > 1 or ord(b) in cmap)}; addFeatureVariations(font, [([{'wght': (-1, -.834)}], {a: b for a, b in over.items() if b in glyphs})], featureTag='rvrn')
+    gsub = font['GSUB'].table; own = [i for i, f in enumerate(gsub.FeatureList.FeatureRecord) if f.FeatureTag == 'rvrn']; scripts = gsub.ScriptList
+    if all(s.ScriptTag != 'latn' for s in scripts.ScriptRecord): latn = deepcopy(scripts.ScriptRecord[0]); latn.ScriptTag = 'latn'; scripts.ScriptRecord.append(latn); scripts.ScriptCount += 1
+    for script in (s.Script for s in scripts.ScriptRecord if s.ScriptTag == 'latn'):
+        known = {t.LangSysTag.strip(): t for t in script.LangSysRecord}
+        for tag in TURKISH:
+            if tag not in known: known[tag] = otTables.LangSysRecord(); known[tag].LangSysTag = f'{tag} '; known[tag].LangSys = deepcopy(script.DefaultLangSys)
+            known[tag].LangSys.FeatureIndex = [i for i in known[tag].LangSys.FeatureIndex if i not in own]; known[tag].LangSys.FeatureCount = len(known[tag].LangSys.FeatureIndex)
+        script.LangSysRecord = [known[t] for t in sorted(known)]; script.LangSysCount = len(known)
 def packed(doc):
     pack = TupleVariation.optimize; TupleVariation.optimize = lambda v, *a, tolerance=.5, **k: pack(v, *a, tolerance=.25 if v.axes.get('wght', (0, 0, 0))[1] > .7 and 'opsz' not in v.axes else tolerance, **k)
     try: return merge(doc)[0]
     finally: TupleVariation.optimize = pack
-def variable(task):
-    drawn, tight, whole, to = task; doc = DesignSpaceDocument()
+def variable(drawn, tight, to):
+    doc = DesignSpaceDocument()
     for name, tag, (low, usual, high), steps in (('Weight', 'wght', (ENDS[0], 400, ENDS[1]), eased()), ('Optical Size', 'opsz', SIZES, BETWEEN), ('Grade', 'GRAD', GRADES, {})): axis = AxisDescriptor(); axis.name, axis.tag, axis.minimum, axis.default, axis.maximum = name, tag, low, usual, high; axis.map = [(v, steps.get(v, v)) for v in sorted((low, usual, high, *steps))] if steps else []; doc.addAxis(axis)
-    for (weight, size, grade), font, features in masters(drawn, tight, whole):
+    for (weight, size, grade), font, features in masters(drawn, tight):
         s = SourceDescriptor(); s.font, s.location, s.name = font, {'Weight': weight, 'Optical Size': size, 'Grade': grade}, f'{weight} {size} {grade}'; s.familyName, s.styleName = FAMILY, s.name; doc.addSource(s)
-        if to: s.filename = f"{PLAIN}{'-Italic' * italic.ON}-{weight}-{size}-{grade}.ufoz"; write(to / s.filename, font, ('Italic' if italic.ON else 'Regular') if (weight, size, grade) == (400, 14, 0) else s.name, features)
+        s.filename = f"{PLAIN}{'-Italic' * italic.ON}-{weight}-{size}-{grade}.ufoz"; write(to / s.filename, font, ('Italic' if italic.ON else 'Regular') if (weight, size, grade) == (400, 14, 0) else s.name, features)
     for weight, style in WEIGHTS.items():
-        if to and weight == 950: doc.write(to / f"{PLAIN}{'-Italic' * italic.ON}.designspace")
-        doc.addInstanceDescriptor(familyName=FAMILY, styleName=styled(style, italic.ON), location={'Weight': weight}, postScriptFontName=f'{PLAIN}-{close(styled(style, italic.ON))}')
-    font = packed(doc); styles(font, WEIGHTS); overlaps(font)
+        if weight == 950: doc.write(to / f"{PLAIN}{'-Italic' * italic.ON}.designspace")
+        doc.addInstanceDescriptor(familyName=FAMILY, styleName=styled(style, italic.ON), location={'Weight': doc.axes[0].map_forward(weight)}, postScriptFontName=f'{PLAIN}-{close(styled(style, italic.ON))}')
+    font = packed(doc); lines(font); styles(font, WEIGHTS); overlaps(font)
     tongues = font['meta'] = newTable('meta'); tongues.data = {'dlng': 'Cyrl, Grek, Latn', 'slng': 'Cyrl, Grek, Latn'}
-    if italic.ON: font['name'].setName(f'{PLAIN}Italic', 25, 3, 1, 0x409)
+    font['name'].setName(PLAIN + 'Italic' * italic.ON, 25, 3, 1, 0x409)
     hold = BytesIO(); font.save(hold); return hold.getvalue()
 
 def styles(font, weights):
@@ -222,18 +243,18 @@ def web(task):
     data, to, signs, app, *features = task; font = TTFont(BytesIO(data), recalcTimestamp=False)
     own(font, script(min(signs)))
     if app: small = instancer.instantiateVariableFont(font, {'wght': (300, 400, 600), 'opsz': 14, 'GRAD': (-100, 0, 0)}); hold = BytesIO(); small.save(hold); hold.seek(0); font = TTFont(hold, recalcTimestamp=False)
+    if not features: 'GDEF' in font and setattr(font['GDEF'].table, 'GlyphClassDef', None); features = [('kern', 'rvrn') if app else ('kern', 'rvrn', 'locl', 'frac', 'case', 'pnum', 'zero')]
     cut(font, to, signs, *features)
 
 def main(out):
-    css = family(Path(out)); italic.use(True); css += family(Path(out), 'Italic')
-    (Path(out) / 'rapier-sans.css').write_text(css + f"@font-face{{font-family:'{FAMILY} Fallback';src:local('Arial'),local('Liberation Sans');size-adjust:{WIDER:.2%};ascent-override:{LINE[0] / EM * 100 / WIDER:.2f}%;descent-override:{-LINE[1] / EM * 100 / WIDER:.2f}%;line-gap-override:0%}}\n")
+    css = family(Path(out)); circled.make(Path(out) / 'fonts/webfonts/RapierSansCircled.woff2'); italic.use(True); css += family(Path(out), 'Italic')
+    (Path(out) / 'rapier-sans.css').write_text(css + f"@font-face{{font-family:'{FAMILY} Fallback';src:local('Arial'),local('Liberation Sans');size-adjust:{WIDER:.2%};ascent-override:{LINE[0] / EM * 100 / WIDER:.2f}%;descent-override:{-LINE[1] / EM * 100 / WIDER:.2f}%;line-gap-override:0%}}\n@font-face{{font-family:'{FAMILY} Circled';font-display:swap;src:url(fonts/webfonts/{PLAIN}Circled.woff2) format('woff2')}}\n")
 
 def family(out, mark=''):
     drawn, tight = made(); file = lambda part: out / 'fonts/webfonts' / f'{PLAIN}{mark}{part}.woff2'
     for part in ('fonts/google', 'fonts/otf', 'fonts/ttf', 'fonts/variable', 'fonts/webfonts', 'sources/ufo'): (out / part).mkdir(parents=True, exist_ok=True)
-    with Pool(2) as pool: whole, before = pool.map(variable, [(drawn, tight, True, out / 'sources/ufo'), (drawn, tight, False, None)], 1)
-    (out / 'fonts/variable' / wholly()).write_bytes(whole); listed(whole, out / 'fonts/google' / wholly()); near = {c for c in earlier() if c < 0x100 or c in NEAR}; far = earlier() - near; loose = {ord(c) for c in LETTERS + STRESSED} | set(characters()) & set(LOOSE); signs = set(held('all')) - earlier() - loose; world = {p: held(p) for p in ('cyrillic', 'greek')}
+    whole = variable(drawn, tight, out / 'sources/ufo'); (out / 'fonts/variable' / wholly()).write_bytes(whole); listed(whole, out / 'fonts/google' / wholly()); near = {c for c in earlier() if c < 0x100 or c in NEAR}; far = earlier() - near; loose = {ord(c) for c in LETTERS + STRESSED} | set(characters()) & set(LOOSE); signs = set(held('all')) - earlier() - loose; world = {p: held(p) for p in ('cyrillic', 'greek')}
     outlines = {c: [large(look[0]) for look in each[:len(MASTERS)]] for c, each in drawn.items() if c not in map(chr, EMPTY)}
-    with Pool() as pool: true = {n: p for n, p in pool.map(exact, [(c, look) for c, look in drawn.items() if len(c) == 1 and c not in PIECES and c not in SAME], 8) if p}; parts = pool.map_async(web, [(whole, file(''), held('all'), False, ('*',)), *((whole, file('-' + p), signs_, False) for p, signs_ in world.items()), (before, file('-latin'), near, False), (before, file('-more'), far, False), (whole, file('-signs'), signs, False), (whole, file('-accents'), loose, False, ACCENTS), (before, file('-text'), near, True)], 1); pool.map(single, [(out, w, n, outlines, true) for w, n in WEIGHTS.items()], 1); parts.get()
+    with Pool() as pool: true = {n: p for n, p in pool.map(exact, [(c, look) for c, look in drawn.items() if len(c) == 1 and c not in PIECES and c not in SAME], 8) if p}; parts = pool.map_async(web, [(whole, file(''), held('all'), False, ('*',)), *((whole, file('-' + p), signs_, False) for p, signs_ in world.items()), (whole, file('-latin'), near, False), (whole, file('-more'), far, False), (whole, file('-signs'), signs, False), (whole, file('-accents'), loose, False, ACCENTS), (whole, file('-text'), near, True)], 1); pool.map(single, [(out, w, n, outlines, true) for w, n in WEIGHTS.items()], 1); parts.get()
     face = lambda part, signs: f"@font-face{{font-family:'{FAMILY}';{'font-style:italic;' if mark else ''}font-weight:{ENDS[0]} {ENDS[1]};font-display:swap;src:url(fonts/webfonts/{PLAIN}{mark}-{part}.woff2) format('woff2');unicode-range:{ranges(signs)}}}\n"
     return face('accents', loose) + ''.join(face(p, signs_) for p, signs_ in world.items()) + face('signs', signs) + face('more', far) + face('latin', near)

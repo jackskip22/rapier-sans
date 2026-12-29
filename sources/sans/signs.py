@@ -2,9 +2,10 @@ from functools import cache
 from unicodedata import normalize
 from mono.letters import draw, stroke
 from mono.rules import EMPTY
-STILL = set('✓✔✗✘✕✖☐☑☒■□▪▫◆◇◦⌘⌥⌃⎋⏎⌫⌦␣∅∘∠')
-GROWN = dict.fromkeys('✓✔☐☑☒∅', (1.24, 318, 355)) | dict.fromkeys('✗✘', (1.06, 330, 330)) | {'✕': (1.2, 300, 355), '✖': (1.2, 300, 355), '⌘': (1.24, 355, 355), '⌫': (1.24, 355, 355), '⌦': (1.24, 355, 355), '⌃': (1.2, 355, 355), '⎋': (1.16, 340, 355), '⌥': (1.24, 330, 355), '∠': (1.24, 0, 0)}
+STILL = set('∅∘∠')
+GROWN = {'∅': (1.24, 318, 355), '∠': (1.24, 0, 0)}
 MATH = set('<>≤≥¬≡')
+TRUE = set('/\\')
 LOOK, SLOPED = (True, (20, 12))
 
 def split(c, t):
@@ -35,12 +36,13 @@ def shifted(P, dx):
     return [[[(x + dx, y) for x, y in c] for c in k] for k in P]
 CIRCLE = 542 / 488
 FAT, WIDE, EDGE = (1000, 1.73, 878)
-LIGHTER = {'₱': (.85, .43), '∝': (.62, .62), '≡': (1, .6), '≤': (1, .62), '≥': (1, .62), '≅': (1, .5), '€': (1, .62), '¥': (1, .66), '°': (.62, .62), '∈': (1, .72), '∉': (.8, .66), '∋': (1, .72), '⊆': (1, .6), '⊇': (1, .6), '₿': (.9, .8), '⌫': (.8, .8), '⌦': (.8, .8), '↔': (1, 1), '⇐': (1, .8), '⇒': (1, .8), '⇔': (1, .8), '«': (.86, .86), '»': (.86, .86)} | {'₦': (.7, .6)} | dict.fromkeys('₴₹₩₮₭₲₸₽₺₡₵', (.85, .6))
+LIGHTER = {'∝': (.62, .62), '≡': (1, .6), '≤': (1, .62), '≥': (1, .62), '≅': (1, .5), '€': (1, .62), '¥': (1, .66), '∈': (1, .72), '∉': (.8, .66), '∋': (1, .72), '⊆': (1, .6), '⊇': (1, .6), '₿': (.9, .8), '«': (.86, .86), '»': (.86, .86)} | {'₦': (.7, .6)} | dict.fromkeys('₴₹₩₮₭₲₸₽₺₡₵', (.85, .6))
 FINER = {'∝': (.8, .8), '€': (1, .74), '¥': (1, .8), '₴': (.95, .8), '₹': (.95, .84), '₩': (.85, .78), '₮': (.95, .74), '₦': (.85, .8), '₽': (.95, .73), '₺': (.95, .78), '₡': (.9, .9)}
 LAST = ((188, 143, 121), (200, 160, 139), 1.58)
 ULTRA, MOST = 1300, ((300, 168, 146), (306, 168, 150), 2.12)
 CLOSE = {c: 107 for c in 'aegsæœß§'} | {c: 122 for c in 'S$&@%8RB'}
 INK = [0, False]
+CALM, OPENING = .5, 1
 
 def hand(c, w):
     if w > FAT:
@@ -53,13 +55,14 @@ def hand(c, w):
     q = (w - 400) / 300
     if w <= 600:
         V, B = stroke(q)
-        return (V + INK[0], B + INK[0] * B / V, q, 1 + (CIRCLE - 1) * max(0, 300 - w) / 200 if c not in MATH and pull(c) > 1 else 1)
+        return (V + INK[0], B + INK[0] * B / V, q, 1 + (CIRCLE - 1) * max(0, 300 - w) / 200 if c not in MATH | TRUE and pull(c) > 1 else 1)
     t = (w - 600) / (FAT - 600)
     mix = lambda a, b: a + (b - a) * t
     big = c.isupper() or c.isdigit()
     V, B = (mix(stroke(2 / 3)[0], 188 if not big else 202), mix(stroke(2 / 3)[1], CLOSE.get(c, 128 if not big else 143)))
-    f = 1 - 0.1 * t if c == '4' else 1
-    return (V * f + INK[0], B * f + INK[0] * B / V, 2 / 3 + t * 2 / 3, mix(1, pull(c)) if c not in MATH else 1 + (pull(c) - 1) * t * min(1, max(.1, (w - 760) / 100)))
+    f = 1 - 0.1 * t if c == '4' else 1; far = 1 + (pull(c) - 1) * t * max(0, (w - 780) / (EDGE - 780)) if c in TRUE else mix(1, pull(c)) if c not in MATH else 1 + (pull(c) - 1) * t * min(1, max(.1, (w - 760) / 100))
+    if c.isdigit(): far = 1 + (far - 1) * (CALM if w <= 771 else CALM + (OPENING - CALM) * min(1, (w - 771) / 107))
+    return (V * f + INK[0], B * f + INK[0] * B / V, 2 / 3 + t * 2 / 3, far)
 
 def plain(c, w, k, end):
     V, B, q, _ = (77, 77, 0, 0) if w == 400 else heavy(c, end)

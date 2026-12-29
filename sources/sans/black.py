@@ -14,15 +14,16 @@ KIND = {**dict.fromkeys('ijįіј', 'own'), **dict.fromkeys('ᵢⁱ', 'small'), 
 def heavy(w): return w in LINES
 def round_(g):
     if len(g) != 4 or any(len(e) != 4 for e in g): return False
-    xs, ys = zip(*[p for e in g for p in e]); return abs(max(xs) - min(xs) - max(ys) + min(ys)) < 1.5
+    xs, ys = zip(*[p for e in g for p in e]); return abs(max(xs) - min(xs) - max(ys) + min(ys)) < 1.5 and max(xs) - min(xs) < 420
 def dotted(c): return c in WIDE + '?¿÷' or c in KIND or c in '¨˙' or c.startswith('dot.cat') or any(m in normalize('NFD', c) for m in '\u0307\u0308')
 def ring(x0, y0, x1, y1): return [[(x0, y0), (x0, y1)], [(x0, y1), (x1, y1)], [(x1, y1), (x1, y0)], [(x1, y0), (x0, y0)]]
 def bar(x, wide, top, low, lean): d = (top - low) * lean; a, b = (d, 0) if lean > 0 else (0, -d); p = [(x + a, top), (x + a + wide, top), (x + b + wide, low), (x + b, low)]; return [[q, r] for q, r in zip(p, p[1:] + p[:1])]
 
+def turned(g): return g[2:] + g[:2]
 def block(c, w, P, wide, at, V):
     G, m, k, small = LINES[w], EDGE[w], STEP[w], LOW[w]; T = CAP - small - G; low = CAP - HANG[w]; lean = LEAN[w]; drop = T - HANG[w]; mid = 355
     row = {'.': [ring(m, 0, m + V, T)], '·': [ring(m, mid - T / 2, m + V, mid + T / 2)], ':': [ring(m, 0, m + V, T), ring(m, small - T, m + V, small)], '∶': [ring(m, y - T / 2, m + V, y + T / 2) for y in (mid - 200, mid + 200)],
-        '…': [ring(m + i * (V + k), 0, m + i * (V + k) + V, T) for i in range(3)], '!': [ring(m, 0, m + V, T), ring(m, T + G, m + V, CAP)], '¡': [ring(m, small - T, m + V, small), ring(m, small - CAP, m + V, small - T - G)],
+        '…': [ring(m + i * (V + k), 0, m + i * (V + k) + V, T) for i in range(3)], '!': [ring(m, 0, m + V, T), ring(m, T + G, m + V, CAP)], '¡': [ring(m, small - T, m + V, small), turned(ring(m, small - CAP, m + V, small - T - G))],
         ',': [bar(m, V, T, drop, lean)], '‚': [bar(m, V, T, drop, lean)], '„': [bar(m, V, T, drop, lean), bar(m + V + k, V, T, drop, lean)], ';': [bar(m, V, T, drop, lean), ring(m + (T - drop) * lean, small - T, m + (T - drop) * lean + V, small)],
         '’': [bar(m, V, CAP, low, lean)], '‘': [bar(m, V, CAP, low, -lean)], '”': [bar(m + i * (V + k), V, CAP, low, lean) for i in (0, 1)], '“': [bar(m + i * (V + k), V, CAP, low, -lean) for i in (0, 1)], "'": [ring(m, low, m + V, CAP)], '"': [ring(m + i * (V + k), low, m + i * (V + k) + V, CAP) for i in (0, 1)],
         '∴': [ring(m, 60, m + V, 60 + T), ring(m + V + k, 60, m + 2 * V + k, 60 + T), ring(m + (V + k) / 2, 60 + T + G, m + (V + k) / 2 + V, 60 + 2 * T + G)]}
@@ -30,7 +31,7 @@ def block(c, w, P, wide, at, V):
     if c in row:
         made = row[c]; order = {n: g for n, g in zip(sorted(range(len(P)), key=lambda n: rank(P[n])), sorted(made, key=rank))}; return [order[n] for n in range(len(P))], size(made)[1] + m
     out = list(P); rest = [g for n, g in enumerate(P) if n not in at]; centre = lambda n: sum(size([P[n]])) / 2; tops = lambda g: max(y for e in g for _, y in e)
-    if c.startswith('dot.cat'): x, y = centre(at[0]), sum(q[1] for e in P[at[0]] for q in e) / 16; out[at[0]] = ring(x - V / 2, y - T / 2, x + V / 2, y + T / 2); return out, wide
+    if c.startswith('dot.cat'): x, y = centre(at[0]), sum(q[1] for e in P[at[0]] for q in e) / sum(map(len, P[at[0]])); out[at[0]] = ring(x - V / 2, y - T / 2, x + V / 2, y + T / 2); return out, wide
     if c == '÷':
         bars = [y for g in rest for e in g for _, y in e]; x = centre(at[0])
         for n in at: up = tops(P[n]) > max(bars); y = max(bars) + G if up else min(bars) - G - T; out[n] = ring(x - V / 2, y, x + V / 2, y + T)
@@ -41,13 +42,13 @@ def block(c, w, P, wide, at, V):
     base = normalize('NFD', c)[0]
     if base in 'jј': out = P = [[[(x, small if small - 15 < y < small + 5 else y) for x, y in e] for e in g] for g in P]; rest = [g for n, g in enumerate(P) if n not in at]
     if KIND.get(c) == 'three':
-        x = sum(centre(n) for n in at) / 2; n = next(n for n in range(max(at) + 1, len(P))); ys = [y for e in P[n] for _, y in e]; l, r = size([P[n]]); lo, hi = min(ys), max(ys); each = (V - G) / 2
+        x = sum(centre(n) for n in at) / 2; n = next(n for n in range(max(at) + 1, len(P))); ys = [y for e in P[n] for _, y in e]; l, r = size([P[n]]); lo = min(ys); hi = lo + T; each = (V - G) / 2
         for i in at: out[i] = ring(l - G - each, lo, l - G, hi) if centre(i) < x else ring(r + G, lo, r + G + each, hi)
         return out, wide
     if KIND.get(c) or base in 'ij' and len(at) == 1:
         s = .56 if KIND.get(c) == 'small' else 1; under = [g for g in rest if tops(g) > 100 or s < 1]; top = max(map(tops, under)); a, b = rows(under, top - 60 * s, top - 20 * s); out[at[0]] = ring(a, top + G, b, top + G + T * s); return out, wide
     high = (CAP + G if base.isupper() else small) + G + T if c.isalpha() else CAP; x = sum(centre(n) for n in at) / len(at)
-    low_ = max([high - T - G, *(y for g in rest for y in over(g, x - V * .8, x + V * .8) if y < high - T)]) + G
+    low_ = max([high - T - G, *(y for g in rest for y in over(g, x - V * .8, x + V * .8) if y < high - T)]) + G; high = low_ + T
     if len(at) == 1: out[at[0]] = ring(x - V / 2, low_, x + V / 2, high); return out, wide
     each = (V - G) / 2 if base in 'iIιΙІі' else V
     for n in at: out[n] = ring(x - G / 2 - each, low_, x - G / 2, high) if centre(n) < x else ring(x + G / 2, low_, x + G / 2 + each, high)
@@ -75,15 +76,15 @@ def why(s, S, a, w, W, lo, up, tail, DEEP=-176, X=541.2, end=130, far=250):
     s.path(f'M {a} {X} X {b} L {at(b, lo)} {lo} C {at(a, up) - far * .12} {DEEP} {180 + turn} 180 X {end} Y {tail} X {end + far * .55} C {at(a, up)} {up} 0 {turn} Z'); s.band(0, X, at(a, foot), foot, w)
 
 def drawing(c):
-    s = Pen(1000); V, K, X = 300, 306, LOW[1000]; add = lambda dx: [[[(x + dx, y) for x, y in e] for e in g] for g in s.P]
+    s = Pen(1000); V, K, X = 304, 308, LOW[1000]; add = lambda dx: [[[(x + dx, y) for x, y in e] for e in g] for g in s.P]
     if c in 'kкқ':
-        s.box(0, 0, V, CAP if c == 'k' else X); kay(s, V, X, V, 654, 690, 336, 378, 408, V)
-        if c == 'қ': s.box(V + 520, 0, V + 760, 140); s.box(V + 560, -130, V + 760, 140)
+        s.box(0, 0, V, CAP if c == 'k' else X); kay(s, V, X, V, 654, 690, 350, 400, 373, V)
+        if c == 'қ': s.box(V + 470, 0, V + 760, 140); s.box(V + 560, -130, V + 760, 140)
     elif c in 'KҚ':
         s.box(0, 0, K, CAP); kay(s, K, CAP, K, 650, 710, 342, 386, 490, K)
-        if c == 'Қ': s.box(K + 600, 0, K + 780, 150); s.box(K + 570, -130, K + 780, 150)
+        if c == 'Қ': s.box(K + 510, 0, K + 780, 150); s.box(K + 570, -130, K + 780, 150)
     elif c in 'Жж':
-        small = c == 'ж'; W = V if small else K; tall = X if small else CAP; m = 800; s.box(m - W / 2, 0, m + W / 2, tall); a = (560, 590, 300, 330, 408) if small else (580, 620, 306, 340, 490)
+        small = c == 'ж'; W = V if small else K; tall = X if small else CAP; m = 800; s.box(m - W / 2, 0, m + W / 2, tall); s.box(m - W / 2 + 20, tall / 2 - 40, m + W / 2 - 20, tall / 2 + 40); a = (560, 590, 316, 335, 395) if small else (580, 620, 306, 340, 490)
         for d in (1, -1): kay(s, W, tall, W, *a, m + d * W / 2, d)
     elif c in 'yУ':
         why(s, .82, 886, 296, 306, 10, 40, -36)
@@ -92,10 +93,6 @@ def drawing(c):
         x = 700; s.box(x, 0, x + K, CAP); s.box(x, 550, 1590, CAP); s.box(x, 276, 1560, 432); s.box(x, 0, 1610, 160); s.band(0, 0, 470, CAP, 340); s.box(600, 550, x + 20, CAP); s.box(420, 276, x + 20, 432)
     else: return None
     xs = [x for g in s.P for e in g for x, _ in e]; s.P = add(16 - min(xs)); return s.P, max(xs) - min(xs) + 32
-
-FIGURES = {'3': (160, 550), '5': (160, 294), '6': (550,), '9': (160,)}
-def flush(c, P):
-    lines = FIGURES.get(c, ()); near = lambda y: next((v for v in lines if abs(y - v) < 17), y); return [[[(x, near(y)) for x, y in e] for e in g] for g in P] if lines else P
 
 def aligned(P, home):
     def level(g): xs, ys = zip(*[e[0] for e in g]); return [((x - min(xs)) / (max(xs) - min(xs) or 1), (y - min(ys)) / (max(ys) - min(ys) or 1)) for x, y in zip(xs, ys)]
@@ -111,13 +108,8 @@ TAILS = {900: (75, 2067, 1431, 889, 545, 360), 1000: (34, 2830, 1869, 1252, 638,
 def tailed(P, w):
     l, r, low, high, top, wide = TAILS[w]; a, b = size(P[:1]); k = (b - a) / (r - l); at = lambda x: a + (x - l) * k; y0, y1 = -62, top / 2; x0, x1, W = at(low), at(high), wide * k
     return P[:2] + aligned([[[p, q] for p, q in zip(c, c[1:] + c[:1])] for c in [[(x0, y0), (x1, y1), (x1 + W, y1), (x0 + W, y0)]]], P[2:])
-SLIM = {'c': .04, 'C': .02}
-def slimmer(c, P, wide):
-    a, b = size(P); d = (b - a) * SLIM[c]; tall = max(y for g in P for e in g for _, y in e); left = rows(P, tall * .46, tall * .54)[1]; cut = min(x for g in P for e in g if len(e) == 2 and abs(e[0][1] - e[1][1]) < .5 for x, _ in e)
-    f = lambda x: x if x <= left else x - d if x >= cut else x - d * (x - left) / (cut - left); return [[[(f(x), y) for x, y in e] for e in g] for g in P], wide - d
-
 COURSE, HIGH = {900: 128.2, 1000: 136.8}, {900: 143, 1000: 160}
-BRICKS, WALLS = set('rtflzjȷιтгτπлпнцшщ'), set('EFTLZГТПЛЦШЩЏЪЬБЫЕΞΣΠΓΕΤΖҐҒҢ')
+BRICKS, WALLS = set('rtfƒlzjȷιтгτπлпнцшщ'), set('EFTLZГТПЛЦШЩЏЪЬБЫЕΞΣΠΓΕΤΖҐҒҢ')
 def laid(c, P, w):
     X = LOW[w]; lines = []
     if c.islower(): lines.append((X, 3.5))
@@ -126,7 +118,7 @@ def laid(c, P, w):
     near = lambda y: next((v for v, far in lines if abs(y - v) < far), y); P = [[[(x, near(y)) for x, y in e] for e in g] for g in P]
     if c in 'zZ': a, b = size(P); P = [[[(a if x < a + 34 else b if x > b - 34 else x, y) for x, y in e] for e in g] for g in P]; at, B = ({'z': X, 'Z': CAP}[c], (COURSE if c == 'z' else HIGH)[w]); P = P[:2] + [[[(x, B if x < a + 1 and 40 < y < B + 60 else at - B if x > b - 1 and at - B - 60 < y < at - 40 else y) for x, y in e] for e in g] for g in P[2:]]
     if c == 't': top = max(y for e in P[0] for _, y in e); P = [[[(x, CAP if y > top - 1 else y) for x, y in e] for e in g] for g in P[:1]] + P[1:]
-    if c == 'f': P = [hooked(P[0], X + LINES[w], size([P[0]]))] + P[1:]
+    if c in 'fƒ': P = [hooked(P[0], X + LINES[w], size([P[0]]))] + P[1:]
     if c in 'đħ': P = P[:-1] + [[[(x, X + 11 + LINES[w] if y < 630 else CAP - 26) for x, y in e] for e in P[-1]]]
     return P
 def hooked(g, low, reach_):
@@ -149,7 +141,7 @@ def mixed(one, two):
     def half(e, f):
         if len(e) != len(f): e, f = ([g[0]] * 4 if len(g) == 2 and g[0] == g[-1] else g for g in (e, f))
         return [((p[0] + q[0]) / 2, (p[1] + q[1]) / 2) for p, q in zip(e, f, strict=True)]
-    return ([[half(e, f) for e, f in zip(g, h, strict=True)] if round_(g) == round_(h) else g for g, h in zip(one[0], two[0], strict=True)]), (one[1] + two[1]) / 2
+    return ([[half(e, f) for e, f in zip(g, h, strict=True)] if round_(g) == round_(h) or [*map(len, g)] == [*map(len, h)] else g for g, h in zip(one[0], two[0], strict=True)]), (one[1] + two[1]) / 2
 
 ENDS = set('aceægsCGSJєэзәЄЭЗӘεςђ2?§')
 def finished(P, c=''):
@@ -183,9 +175,6 @@ class Wide(Pen):
 
 def seats(c, P):
     flat = lambda e: len(e) == 2 and abs(e[0][1] - e[1][1]) < .01 and abs(e[0][0] - e[1][0]) > 1; upright = lambda e: len(e) == 2 and abs(e[0][0] - e[1][0]) < .01 and abs(e[0][1] - e[1][1]) > 1; find = lambda n, test: next(i for i, e in enumerate(P[n]) if test(e))
-    if c == '⌘':
-        xs, ys = zip(*[q for g in P for e in g for q in e]); mx, my = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
-        return [(n, i, 0) for n, g in enumerate(P) for i, e in enumerate(g) if flat(e) and abs(e[0][1] - my) < .6 or upright(e) and abs(e[0][0] - mx) < .6]
     if c == '¥':
         xs = [q[0] for g in P for e in g for q in e]; mid = (min(xs) + max(xs)) / 2; post = next(n for n, g in enumerate(P) if len(g) == 4 and min(e[0][1] for e in g) < 1); top = max(e[0][1] for e in P[post])
         return [(post, find(post, lambda e: flat(e) and abs(e[0][1] - top) < .01), 1.5)] + [(n, find(n, lambda e: upright(e) and abs(e[0][0] - mid) < .6), 1.5) for n, g in enumerate(P) if len(g) > 4 and min(q[0] for e in g for q in e) < mid - 9]
