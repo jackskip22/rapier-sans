@@ -1,3 +1,4 @@
+import re
 import sys
 import warnings
 from hashlib import sha256
@@ -5,8 +6,10 @@ from unicodedata import normalize
 from math import atan2, degrees, hypot
 from multiprocessing import Pool
 from pathlib import Path
+import numpy as np
 import ots
-from shapely.geometry import LineString
+from shapely.geometry import LineString, Polygon
+from shapely.ops import polygonize, unary_union
 from fontTools.pens.boundsPen import BoundsPen
 from io import BytesIO
 from fontTools.ttLib import TTFont
@@ -16,23 +19,23 @@ sys.path[:0] = [str(here), str(Path(sys.argv[1]) / 'sources')]
 from mono.laws import apart as differ, shape, thin
 from mono.letters import draw
 from mono.build import joined as close, styled
-from sans import italic, ringed
-from sans.build import PARTS, held, paced
+from sans import approved, floats, built, italic, ringed, marks as marks_, widths
+from sans.build import edge, worn, CUTS, SPANS, PARTS, held, paced, spoken as said
 from sans.pen import CUT as SLOPE, LEAN, RISE, sized
 from sans.world import G, SAME, script, thick
 from sans.pen import Pen
 from mono.shaped import accents, shaper
 from sans.kern import BESIDE, ROUGH, apart, near, pairs, profile, reach, rows
 from sans.black import COURSE, HIGH, LOW
-from sans.letters import BARE, EXTRA, ACCENTED, AGED, SHARED, SMALL, STAGES, bent, dots, letter, lettered, pole, smooth, corners as hidden
+from sans.letters import BARE, EXTRA, ACCENTED, AGED, SHARED, SMALL, STAGES, bent, dots, letter, lettered, pole, shaped, smooth, corners as hidden
 from sans.wed import made
 from sans.signs import GROWN, rows as across
-from sans.rules import EMPTY, LINES, NEAR, earlier, LINE, LOOSE, MASTERS, SPARE, WEIGHTS, characters, inked
+from sans.rules import SPACES, EMPTY, LINES, NEAR, earlier, LINE, LOOSE, MASTERS, SPARE, WEIGHTS, characters, inked
 
 NAMES, MASTERS, FIRST = (100, 300, 400, 700), tuple(map(inked, MASTERS)), tuple(map(inked, (100, 300, 400, 700)))
 SIGNS = [chr(c) for c in characters() if c not in EMPTY]
-CUT = [c for c in SIGNS if c in SHARED and c not in SMALL and c not in GROWN and ord(c) not in LOOSE and c not in '-!¡£€≤≥·¨∶∴∵' and not c.isdigit()]
-SETTLED = {(False, 100): '80ab40a5292d0c92', (False, 300): '4aef79ad6022011e', (False, 400): 'd2f8a3a2d923d3b4', (False, 700): '958ef25d04550940', (True, 100): '62b8cbacc30b82b6', (True, 300): '086f27b870d0ab77', (True, 400): 'b120d46b80c97082', (True, 700): '5201bd4c9e4d73a5'}
+CUT = [c for c in SIGNS if c in SHARED and c not in floats.ALL and c not in SMALL and c not in GROWN and ord(c) not in LOOSE and c not in '-!¡£€₴≤≥·¨∶∴∵' and not c.isdigit()]
+SETTLED = {(False, 100): 'eb13b2703b129040', (False, 300): 'ef7e164194d1f9a3', (False, 400): '3a0b671bf581e523', (False, 700): '10ec545c1ee06f84', (True, 100): 'cc47e7d5ed7c1af7', (True, 300): 'f66443bc70bb6eec', (True, 400): 'af5dca194ae2f1f7', (True, 700): '782bb3cd92b21e11'}
 def digest(w):
     look = sha256()
     for c in [c for c in [*SIGNS, *EXTRA] if normalize('NFD', SAME.get(c, c))[0] not in 'cC' and not (italic.ON and italic.leans(c) and (made(c) or hidden(SAME.get(c, c))))]: P, wide = bent(SAME.get(c, c), w); look.update(f'{c}{wide:.2f}{[[[(f"{x + 1e-7:.2f}", f"{y + 1e-7:.2f}") for x, y in e] for e in g] for g in P]}'.encode())
@@ -157,10 +160,20 @@ def finished(style):
     out += [f'{style}: {a} is a copy of {b}, not a reference' for a, b in SAME.items() if len(a) == 1 and not (a in BARE and style.startswith('Thin')) and (not font['glyf'][cmap[ord(a)]].isComposite() or font['glyf'][cmap[ord(a)]].components[0].glyphName != cmap[ord(b)])]
     for part, end in PARTS.items():
         for name in (f'RapierSans-{style}{end}', f'RapierSans{"Italic" * ("Italic" in style)}{end}'):
-            if set(TTFont(here.parent / 'fonts/webfonts' / f'{name}.woff2').getBestCmap()) != set(held(part)): out.append(f'{name}: holds other letters')
+            if set(TTFont(here.parent / 'fonts/webfonts' / f'{name}.woff2').getBestCmap()) != {c for c in (worn(held(part), part) if part in ('cyrillic', 'greek') and name.count('-') == 1 else held(part)) if part != 'all' or '-' not in name or c not in marks_.RANGE}: out.append(f'{name}: holds other letters')
     if len({font['hmtx'][cmap[ord(c)]][0] for c in '0123456789'}) > 1: out.append(f'{style}: the figures differ in width')
     if (font['hhea'].ascent, font['hhea'].descent) != LINE: out.append(f'{style}: the line is another')
-    return out + accents(here.parent / 'fonts/ttf' / f'RapierSans-{style}.ttf', BARE if style.startswith('Thin') else {}) + spoken(style) + narrower(style)
+    return out + marked(here.parent / 'fonts/ttf' / f'RapierSans-{style}.ttf', style.startswith('Thin')) + spoken(style) + narrower(style)
+def marked(path, thin):
+    lines = {f'{path.name}: {a} alone came as {[b]}' for a, b in BARE.items()} | {f"{path.name}: i\u0331 came as {['ı', chr(0x331)]}"} if thin else set()
+    return [f for f in accents(path) if f not in lines | {f'{path.name}: the dash stays low between capitals'}]
+def rising(path):
+    import uharfbuzz as hb
+    plain = TTFont(path); cmap = plain.getBestCmap(); order = plain.getGlyphOrder(); hold = BytesIO(); plain.flavor = None; plain.save(hold); font = hb.Font(hb.Face(hb.Blob(hold.getvalue()))); out = []
+    def second(text): b = hb.Buffer(); b.add_str(text); b.guess_segment_properties(); hb.shape(font, b); return order[b.glyph_infos[1].codepoint]
+    for text in ('H-H', 'H–H', '2+2', '2−2', '2×2'):
+        if all(ord(c) in cmap for c in text) and (second(text) == cmap[ord(text[1])] or second('x' + text[1] + 'x') != cmap[ord(text[1])]): out.append(f'{path.parent.name}/{path.name}: the {text[1]} of {text} does not rise')
+    return out
 SAID = ('250 g 1/2 11/12', 'frac', None, '250 g ¹|slash.frac|two.dnom| ¹¹|slash.frac|one.dnom|two.dnom'), ('26/12/2026', 'frac', None, '26/12/2026'), ('m2', 'sups', None, 'ᵐ²'), ('H2O', 'subs', None, 'H₂O'), ('1st 1a 1o', 'ordn', None, '1ˢᵗ 1ª 1º'), ('l·l', None, 'ca', 'l|dot.cat|l'), ('l·l', None, None, 'l·l'), ('ffi', None, None, 'ffi'), ('ffi', 'ss01', None, 'f.roof|fi'), ('1971', 'tnum', None, '1971')
 def narrower(style): go = shaper(here.parent / 'fonts/ttf' / f'RapierSans-{style}.ttf'); wide = lambda f: sum(p[2] for p in go('11:11', f)[1]); return [] if 'UltraBlack' in style or wide('pnum') < wide('tnum') == wide(None) else [f'{style}: the fitted numbers are not narrower']
 def spoken(style):
@@ -179,9 +192,25 @@ def named():
     return [f'{path.name}: {font["name"].getDebugName(i.subfamilyNameID)} stands at {i.coordinates["wght"]:.1f}' for path in [*(here.parent / 'fonts/variable').glob('*.ttf'), *(here.parent / 'fonts/google').glob('*.ttf')] for font in [TTFont(path)] for i in font['fvar'].instances if i.coordinates['wght'] not in WEIGHTS or close(styled(WEIGHTS[i.coordinates['wght']], 'Italic' in path.name)) != close(font['name'].getDebugName(i.subfamilyNameID))]
 def parts():
     web = lambda name: TTFont(here.parent / 'fonts/webfonts' / f'RapierSans{name}.woff2'); near = {c for c in earlier() if c < 0x100 or c in NEAR}
-    return [f'the web part {name} holds other letters or tables' for look in ('', 'Italic') for name, want, more in ((look + '-latin', near, {'rvrn', 'locl', 'frac', 'zero'}), (look + '-text', near, set()), (look + '-more', earlier() - near, {'rvrn', 'locl'})) for font in [web(name)] if set(font.getBestCmap()) != want or {f.FeatureTag for f in font['GSUB'].table.FeatureList.FeatureRecord} != more]
+    return [f'the web part {name} holds other letters or tables' for look in ('', 'Italic') for name, want, more in ((look + '-latin', worn(near, 'latin'), {'rvrn', 'ccmp', 'case', 'locl', 'frac', 'zero', 'tnum', 'sups', 'subs', 'ss02'}), (look + '-text', near | {0x237, *SPACES}, {'ccmp'}), (look + '-more', earlier() - near, {'rvrn', 'ccmp', 'case', 'locl'})) for font in [web(name)] if set(font.getBestCmap()) != want or {f.FeatureTag for f in font['GSUB'].table.FeatureList.FeatureRecord} != more]
+def faces():
+    css = (here.parent / 'rapier-sans.css').read_text(); out = []; found = {}
+    for style, low, high, name, signs in re.findall(r"font-family:'Rapier Sans';(font-style:italic;)?font-weight:(\d+) (\d+);[^}]*?url\(fonts/webfonts/([^)]+)\)[^}]*?unicode-range:([^}]+)\}", css): found.setdefault((style, signs), []).append((int(low), int(high), name))
+    for style in {s for s, _ in found}:
+        ranges = {tuple(sorted((a, b) for a, b, _ in each)) for (s, _), each in found.items() if s == style}
+        if ranges != {CUTS}: out.append(f'the {"italic" if style else "upright"} faces name {ranges}: every part must name the same ones')
+    for each in found.values():
+        for low, high, name in each:
+            cut = re.search(r'-(\d+)-(\d+)\.woff2$', name)
+            if not cut: continue
+            font, kin = TTFont(here.parent / 'fonts/webfonts' / name), TTFont(here.parent / 'fonts/webfonts' / (name[:cut.start()] + '.woff2'))
+            if set(font.getBestCmap()) != set(kin.getBestCmap()) or [(a.minValue, a.maxValue) for a in font['fvar'].axes if a.axisTag == 'wght'] != [SPANS[low, high]]: out.append(f'{name}: not the signs of its whole file at {low} to {high}')
+    return out + [f'{p.name}: no gasp' for p in sorted((here.parent / 'fonts/webfonts').glob('*.woff2')) if 'gasp' not in TTFont(p)]
+def unsaid(path):
+    font = TTFont(path); gone = sorted(said(font) - {r.nameID for r in font['name'].names}) if 'GSUB' in font else []
+    return [f'{path.parent.name}/{path.name}: GSUB names {gone} and has no such names'] if gone else []
 def sane(path): return [f'{path.name}: refused by the sanitizer'] if ots.sanitize(str(path), capture_output=True).returncode else []
-ONE, TIMES, CURVE, WIDTHS, SLANTS = 22, {100: 1, 200: 2, 300: 3, 400: 4, 700: 6, 800: 7, 900: 9, 1000: 14}, 5 / 7, {400: (('O', .965), ('o', .945), ('e', .905)), 700: (('O', .975), ('o', .985), ('e', .97))}, (('c', 1, 2), ('s', 1, 2), ('S', 1, 2), ('C', 1.5, 2), ('G', 1.5, 1))
+ONE, TIMES, CURVE, WIDTHS, SLANTS = 22, {100: 1, 200: 2, 300: 3, 400: 4, 700: 144 / 22, 800: 7, 900: 9, 1000: 14}, 5 / 7, {400: (('O', .965), ('o', .945), ('e', .905)), 700: (('O', .975), ('o', .985), ('e', .97))}, (('c', 1, 2), ('s', 1, 2), ('S', 1, 2), ('C', 1.5, 2), ('G', 1.5, 1))
 def rows_(P, y):
     from shapely.geometry import LineString
     cut = shape(P).intersection(LineString([(-999, y), (3999, y)])); return [(g.bounds[0], g.bounds[2]) for g in getattr(cut, 'geoms', [cut])]
@@ -247,8 +276,8 @@ MEANT = set('ªᵃʳŢђ4')
 def system():
     from math import atan2, degrees
     from shapely.geometry import Point
-    out = []; stem = {w: (lambda v: v[0][1] - v[0][0])(rows_(letter('H', inked(w))[0], 177)) for w in (100, 300, 400, 700, 800, 900, 1000)}; stem[200] = (stem[100] + stem[300]) / 2
-    out += [f'the stem of H at {w} is {stem[w]:.1f}, not {k} times {ONE}' for w, k in TIMES.items() if abs(stem[w] - k * ONE) > .5]
+    out = []; stem = {w: (lambda v: v[0][1] - v[0][0])(rows_((shaped if w == 700 else letter)('H', inked(w))[0], 177)) for w in (100, 300, 400, 700, 800, 900, 1000)}; stem[200] = (stem[100] + stem[300]) / 2
+    out += [f'the stem of H at {w} is {stem[w]:.1f}, not {k * ONE:.0f}' for w, k in TIMES.items() if abs(stem[w] - k * ONE) > .5]
     from math import cos, sin, radians
     from shapely.geometry import LineString, Polygon, box
     def round_(c, w):
@@ -292,11 +321,93 @@ def system():
         top = lambda c: shape(letter(c, w)[0]).bounds[3]; x = top('x')
         if abs((top('t') - x) / (top('h') - x) - RISE) > .01: out.append(f't at {w} rises {(top("t") - x) / (top("h") - x):.3f}')
     return out
+def cells(w):
+    usual = letter('0', inked(400))[1]; out = [f'{c} at {w} stands in {letter(c, w)[1]:.0f}, not in {usual:.0f}' for c in '0123456789' if w <= inked(700) and abs(letter(c, w)[1] - usual) > .5]
+    P = letter('1', w)[0]; flag, foot = (min(x for g in P for e in g for x, y in e if (y > 300) == up) for up in (True, False))
+    return out + ([f'the foot of the 1 at {w} begins at {foot:.0f}, its flag at {flag:.0f}'] if abs(flag - foot) > .5 else [])
+def spaced(w): return [f'U+{c:04X} at {w} is {shaped(chr(c), w)[1]:.0f}, not {shaped(of, w)[1]:.0f} as {of}' for c, of in ((0x2007, '0'), (0x2008, '.')) if abs(shaped(chr(c), w)[1] - shaped(of, w)[1]) > .5]
+def floating(w):
+    out = []; x = max(y for g in letter('x', w)[0] for e in g for _, y in e); ys = lambda P: [y for g in P for e in g for _, y in e]; xs = lambda P: [v for g in P for e in g for v, _ in e]
+    bar = min(max(v) - min(v) for v in (ys([g]) for g in letter('H', w)[0])); slope = ' italic' * italic.ON
+    for c in floats.SQUARE + floats.DASHES + floats.ROUND:
+        P, wide = letter(c, w); low, top = min(ys(P)), max(ys(P))
+        if c != '±' and abs((low + top) / 2 - x / 2) > (8 if c in '<>≤≥' and italic.ON else 5 if w > 700 else 1.5): out.append(f'{c}{slope} at {w} stands on {(low + top) / 2:.0f}, not on {x / 2:.0f}')
+        if c in '+<>≤≥✕' and abs(top - low - x) > (7 if italic.ON else 5): out.append(f'{c}{slope} at {w} is {top - low:.0f} tall, the x {x:.0f}')
+        if c in '+−=÷±<>≤≥~≈✕' and not italic.ON and abs(max(xs(P)) - min(xs(P)) - x) > 5: out.append(f'{c} at {w} is {max(xs(P)) - min(xs(P)):.0f} wide, the x {x:.0f} tall')
+        if c in floats.SQUARE and abs(shaped(c, w)[1] - shaped('0', w)[1] + floats.closer(w)) > .5: out.append(f'{c}{slope} at {w} stands in {shaped(c, w)[1]:.0f}, a figure in {shaped("0", w)[1]:.0f}')
+        if c in '−-–—' and abs(top - low - bar) > 1.5: out.append(f'{c}{slope} at {w} is {top - low:.0f} thick, the flat stroke {bar:.0f}')
+    for name, c in floats.CASED.items():
+        up = min(ys(letter(name, w)[0])) - min(ys(letter(c, w)[0]))
+        if abs(up - (floats.LIFT - x / 2)) > .5: out.append(f'{name}{slope} at {w} rises {up:.0f}, not {floats.LIFT - x / 2:.0f}')
+    return out
+def bold(c): runs = rows_(shaped(c, inked(700))[0], 177); v = runs[0][1] - runs[0][0]; return [] if abs(v - 144) < 3 else [f'the upright of {c}{" italic" * italic.ON} in Bold is {v:.1f}, not 144']
+def fine(g, n=24):
+    out = []
+    for e in g:
+        if len(e) == 2 or built.line(e): out.append(tuple(e[0])); continue
+        a, b, c, d = e; b, c = ([[(p + 2 * q) / 3 for p, q in zip(end, b)] for end in (a, d)]) if b == c else (b, c)
+        out += [tuple((1 - t) ** 3 * p + 3 * t * (1 - t) ** 2 * q + 3 * t * t * (1 - t) * r + t ** 3 * s for p, q, r, s in zip(a, b, c, d)) for t in (i / n for i in range(n))]
+    return [[p, q] for p, q in zip(out, out[1:] + out[:1])]
+def solid(P):
+    rings = [np.array([p for p, _ in g] + [g[0][0]]) for g in P if len(g) > 2]
+    def round_(x, y): return sum(int((((r[:-1, 1] <= y) & (r[1:, 1] > y)) * (side > 0)).sum() - (((r[:-1, 1] > y) & (r[1:, 1] <= y)) * (side < 0)).sum()) for r in rings for side in [(r[1:, 0] - r[:-1, 0]) * (y - r[:-1, 1]) - (x - r[:-1, 0]) * (r[1:, 1] - r[:-1, 1])])
+    return unary_union([f for f in polygonize(unary_union([LineString(r) for r in rings])) for p in [f.representative_point()] if round_(p.x, p.y)])
+def decided(path):
+    if sha256(approved.HELD.read_bytes()).hexdigest()[:16] != approved.PRINT: return ['Bold is decided, and its kept outlines are other ones (sans/approved.py)']
+    font = TTFont(path); cmap, slope, out = font.getBestCmap(), 'italic ' * ('Italic' in path.name), []
+    for size, at in (('text', 14), ('large', 72)) if 'fvar' in font else (('text', None),):
+        shapes = font.getGlyphSet(location={'wght': 700, 'opsz': at, 'GRAD': 0} if at else None)
+        air = edge(700, 14 if size == 'text' else 72, 0)[1]; kept = {c: (P, (wide - cell - grown) / 2 if wide else 0, wide or cell) for c, (P, grown, cell, wide) in approved.bold()[slope + size].items()} | {c: (P, air, wide + 2 * air) for c, (P, wide) in approved.bold()['whole ' + slope + size].items()}
+        for c, (P, to, wide) in kept.items():
+            name = cmap.get(ord(c)) if len(c) == 1 else c; where = f'{path.name}: Bold is decided, and {c} at {size} size'
+            if name not in font.getGlyphOrder(): out.append(f'{where} is missing'); continue
+            if abs(shapes[name].width - 2 * wide) > 1.01: out.append(f'{where} is {shapes[name].width / 2:.1f} wide, not {wide:.1f}')
+            if not P: continue
+            own, got = solid([fine([[(2 * (x + to), 2 * y) for x, y in e] for e in g]) for g in P]), solid([fine(g) for g in built.contours(shapes, name)])
+            if got.difference(own.buffer(3)).area + own.difference(got.buffer(3)).area > 100: out.append(f'{where} has another outline, {own.hausdorff_distance(got) / 2:.1f} off')
+        out += gaps(font, path, size, at, slope != '')
+    return out
+def gaps(font, path, size, at, leaning):
+    import uharfbuzz as hb
+    face = hb.Font(hb.Face(hb.Blob(path.read_bytes()))); cmap, order, out = font.getBestCmap(), font.getGlyphOrder(), []
+    if at: face.set_variations({'wght': 700, 'opsz': at, 'GRAD': 0})
+    def gap(text, on):
+        b = hb.Buffer(); b.add_str(text); b.guess_segment_properties(); hb.shape(face, b, {'kern': on}); return [order[g.codepoint] for g in b.glyph_infos], sum(p.x_advance for p in b.glyph_positions)
+    for (a, b), k in approved.pairs(size == 'text', leaning).items():
+        if a.isalpha() and b.isalpha() and script(ord(a)) != script(ord(b)): continue
+        names, wide = gap(a + b, True)
+        if a in 'tf' and b in 'tf' or names != [cmap.get(ord(a)), cmap.get(ord(b))]: continue
+        if abs(wide - gap(a + b, False)[1] - 2 * k) > 1.01: out.append(f'{path.name}: Bold is decided, and the gap of {a}{b} at {size} size is {(wide - gap(a + b, False)[1]) / 2:.0f}, not {k}')
+    return out
 def heavy(w):
     wide = lambda g: (lambda xs: (min(xs), max(xs)))([x for e in g for x, _ in e]); outer, inner = map(wide, letter('☐', w)[0]); a, b = across(letter('l', w)[0], 300, 400); pen = inner[0] - outer[0]
     return [f'the box is not as heavy as the text at {w}, {pen:.0f} for {b - a:.0f}'] if w <= 700 and not .85 < pen / (b - a) < 1.15 else []
+def sisters():
+    from mono import tied
+    out = []
+    for slope in ('', '-Italic'):
+        for w in tied.WEIGHTS:
+            own, hers = (tied.values(tied.looks(home / f'{name}{slope}[{axes}].ttf', w, **more)) for home, name, axes, more in ((here.parent / 'fonts/variable', 'RapierSans', 'GRAD,opsz,wght', {'opsz': 72}), (Path(sys.argv[1]) / 'fonts/variable', 'GothicWebMono', 'wght', {})))
+            out += [f'{what} at {w}{slope} is {own[what][0]:.4g}, in Gothic Web Mono {got:.4g}' for what, (got, _, near) in hers.items() if abs(own[what][0] - got) > near]
+    return out
+def strokes(w):
+    m, air, high = marks_.numbers(w); out = []; s = marks_.by(); wide = lambda g: next(v / 4 for v in range(1, 999) if g.buffer(-v / 8).is_empty)
+    for k in sorted(marks_.DRAWN):
+        part = marks_.LOW.get(k, k); pen = max(22, m * (marks_.at(w, marks_.SMALL) if k in marks_.LOW else 1) * (marks_.at(w, marks_.BENT) if part in (marks_.HALO, marks_.CEDILLA, marks_.OGONEK) else 1)); G = shape(marks_.leaned(letter(k, w)[0], -s)); each = list(getattr(G, 'geoms', [G])); name = f'the mark {k if len(k) > 1 else hex(ord(k))} at {w}'
+        if len(each) != 1 + (part == marks_.DOUBLE): out.append(f'{name} is in {len(each)} parts')
+        for g in each:
+            thin_, thick_ = g.buffer(-pen * .46), wide(g)
+            if not -1 < thick_ - pen < max(1.2, pen * (.2 if k == marks_.CEDILLA else .07)) or getattr(thin_, 'geoms', [thin_])[1:]: out.append(f'{name} is not one even stroke of {pen:.0f} but {thick_:.0f}')
+        a, b, c, d = G.bounds; white = min(c - a, d - b) - 2 * pen if part == marks_.HALO else d - b - pen if part in (marks_.HAT, marks_.CARON) else 999
+        if white < air * (.5 if k in marks_.LOW else 1) - 1: out.append(f'{name} has {white:.0f} of white in it, the air is {air:.0f}')
+    for c in marks_.every():
+        G = shape(letter(c, w)[0]); each = [g for g in getattr(G, 'geoms', [G]) if g.area > 100]; near_ = min((a.distance(b) for i, a in enumerate(each) for b in each[i + 1:]), default=air); foot, top = G.bounds[1::2]
+        if near_ < air * .5 and not set('\u0308΅') & set(normalize('NFD', c)): out.append(f'{c} at {w} has parts {near_:.0f} from each other, half the air is {air / 2:.0f}')
+        if top > SPARE[0] or foot < -abs(SPARE[1]): out.append(f'{c} at {w} leaves the line: {foot:.0f} to {top:.0f}')
+    return out
+FONTS = 'google', 'otf', 'ttf', 'variable', 'webfonts', 'korean', 'japanese'
 if __name__ == '__main__':
-    with Pool() as pool: faults = named() + switched() + parts() + sum(pool.map(sane, sorted(p for k in ('google', 'otf', 'ttf', 'variable', 'webfonts') for p in (here.parent / 'fonts' / k).iterdir())), []) + sum(pool.map(points, [*SIGNS, *EXTRA], 8) + pool.map(heavy, MASTERS, 1) + pool.map(shared, CUT, 8) + pool.map(touching, MASTERS, 1) + pool.map(even_line, (300, 400, 600, 700), 1) + [kinship(), standing(), system()] + pool.map(dotsize, [inked(w) for w in MASTERS], 1) + pool.map(parallel, WRITTEN, 4) + pool.map(steps, [c for c in WRITTEN if c not in MEANT], 4) + pool.map(flush, (800, *LINES), 1) + pool.map(halfway, [*SIGNS, *EXTRA], 8) + pool.map(blocks, LINES, 1) + pool.map(courses, LINES, 1) + pool.map(settled, NAMES, 1) + pool.map(whole, WRITTEN, 4) + pool.map(slim, WRITTEN, 4) + pool.map(untapered, [(c, w) for c in ROUND for w in (400, inked(700))], 4) + pool.map(touching_small, (400, inked(700)), 1) + pool.map(lines, ULTRA, 8) + pool.map(bright, SHARP, 4) + pool.map(seams, [(k, w, size) for k in (False, True) for w in range(100, 1001, 50) for size in (8, 14, 20, 32)], 1) + pool.map(finished, [close(styled(n, k)) for n in WEIGHTS.values() for k in (False, True)], 1), [])
-    with Pool(initializer=italic.use, initargs=(True,)) as pool: faults += sum(pool.map(points, [*SIGNS, *EXTRA], 8) + pool.map(touching, MASTERS, 1) + pool.map(dark, [w for w in MASTERS if w != 800], 1) + pool.map(settled, NAMES, 1) + pool.map(whole, WRITTEN, 4) + pool.map(slim, WRITTEN, 4) + pool.map(touching_small, (400, inked(700)), 1) + pool.map(figures, '0123456789ABCDEFGHIJKLMNOPQRSTUVXZБГДЖИЛПУФЦЧШЭЮЯΓΔΘΛΞΠΣΦΨΩ', 2), [])
+    with Pool() as pool: faults = named() + sisters() + switched() + parts() + faces() + sum(pool.map(sane, sorted(p for k in FONTS for p in (here.parent / 'fonts' / k).glob('*'))), []) + sum(pool.map(unsaid, sorted(p for k in FONTS for p in (here.parent / 'fonts' / k).glob('*'))), []) + widths.moved(here.parent / 'fonts') + sum(pool.map(rising, sorted(p for k in ('ttf', 'otf', 'variable', 'webfonts') for p in (here.parent / 'fonts' / k).glob('*'))), []) + sum(pool.starmap(built.bent, [(here.parent / 'fonts', s, i) for s in built.WEIGHTS for i in (False, True)], 1), []) + sum(pool.starmap(built.faults, [(here.parent / 'fonts', s, i) for s in ('Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold') for i in (False, True)], 1), []) + sum(pool.map(decided, [p for k in ('ttf', 'variable') for p in sorted((here.parent / 'fonts' / k).glob('*.ttf')) if k == 'variable' or p.stem in ('RapierSans-Bold', 'RapierSans-BoldItalic')], 1), []) + sum(pool.starmap(built.hanging, [(here.parent / 'fonts', s) for s in built.WEIGHTS], 1), []) + sum(pool.map(points, [*SIGNS, *EXTRA], 8) + pool.map(heavy, MASTERS, 1) + pool.map(shared, CUT, 8) + pool.map(touching, MASTERS, 1) + pool.map(even_line, (300, 400, 600, 700), 1) + [kinship(), standing(), system()] + pool.map(dotsize, [inked(w) for w in MASTERS], 1) + pool.map(strokes, MASTERS, 1) + pool.map(parallel, WRITTEN, 4) + pool.map(steps, [c for c in WRITTEN if c not in MEANT], 4) + pool.map(flush, (800, *LINES), 1) + pool.map(halfway, [*SIGNS, *EXTRA], 8) + pool.map(blocks, LINES, 1) + pool.map(courses, LINES, 1) + pool.map(cells, MASTERS, 1) + pool.map(spaced, MASTERS, 1) + pool.map(floating, MASTERS, 1) + pool.map(bold, 'HInhETL', 1) + pool.map(settled, NAMES, 1) + pool.map(whole, WRITTEN, 4) + pool.map(slim, WRITTEN, 4) + pool.map(untapered, [(c, w) for c in ROUND for w in (400, inked(700))], 4) + pool.map(touching_small, (400, inked(700)), 1) + pool.map(lines, ULTRA, 8) + pool.map(bright, SHARP, 4) + pool.map(seams, [(k, w, size) for k in (False, True) for w in range(100, 1001, 50) for size in (8, 14, 20, 32)], 1) + pool.map(finished, [close(styled(n, k)) for n in WEIGHTS.values() for k in (False, True)], 1), [])
+    with Pool(initializer=italic.use, initargs=(True,)) as pool: faults += sum(pool.map(points, [*SIGNS, *EXTRA], 8) + pool.map(touching, MASTERS, 1) + pool.map(dark, [w for w in MASTERS if w != 800], 1) + pool.map(strokes, MASTERS, 1) + pool.map(settled, NAMES, 1) + pool.map(whole, WRITTEN, 4) + pool.map(slim, WRITTEN, 4) + pool.map(touching_small, (400, inked(700)), 1) + pool.map(figures, '0123456789ABCDEFGHIJKLMNOPQRSTUVXZБГДЖИЛПУФЦЧШЭЮЯΓΔΘΛΞΠΣΦΨΩ', 2), [])
     print(*faults, sep='\n') if faults else print(f'{len(characters())} characters, {len(CUT)} shared with Gothic Web Mono, {len(ACCENTED)} with an accent, {len(SAME)} by reference, nothing touches')
     sys.exit(bool(faults))

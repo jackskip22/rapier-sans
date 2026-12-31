@@ -1,5 +1,6 @@
 from math import atan2, cos, degrees, hypot, radians, sin, tan
 from mono.flow import places, solve
+from mono.shared import BASIS, FOOT
 from . import pen
 from .pen import CUT, G, RISE, X, arc, angle, handle, now, on, till
 HI, LO, CHI, CLO = ('370/366', '160/170', '484/452', '238/262')
@@ -9,7 +10,6 @@ SLOPE = 0.36
 OX, OY, IX, IY = (('44/32', '529/616'), ('-16', '546/556~546/546'), ('113.4;131/229', '444.6;442/419'), ('46;64/123~46;64>107', '482;466/417~482;466>423'))
 CX, CY = ('286.5/324', '265/270')
 back = lambda c: c[::-1]
-BASIS = 1.05
 
 def quarters(s, xs, ys, cx=None, cy=None, K=None):
     K = handle() if K is None else K
@@ -196,12 +196,12 @@ def semi(s, c):
     lean(s, '76/56', '119/195')
     disc(s, '162/186', '450/424')
 for ch in '’‘':
-    on(ch, '212/290')(lambda s, c: lean(s, '40/32', 722, 1 if c == '’' else -1))
+    on(ch, '212/290')(lambda s, c: lean(s, '40/32', 710, 1 if c == '’' else -1))
 for ch in '”“':
 
     def two(s, c):
         for k in (0, 1):
-            lean(s, s.z('40/32') + k * s.z('150/232'), 722, 1 if c == '”' else -1)
+            lean(s, s.z('40/32') + k * s.z('150/232'), 710, 1 if c == '”' else -1)
     on(ch, '362/522')(two)
 SHOULDER = ((0, '495/470'), ('218/191', '684/648'), ('405/365', '518/504'))
 
@@ -252,7 +252,7 @@ def arm(s, x, y0, y1, wide, way):
     s.band(x, y0, x + way * (y0 - y1) * SLOPE, y1, wide)
 
 def em(s, l, r, V, top, flat, T):
-    l, r, V, top, flat, T = map(s.z, (l, r, V, top, flat, T)); foot = top / 6; half = (r - l) / 2; lean = .6
+    l, r, V, top, flat, T = map(s.z, (l, r, V, top, flat, T)); foot = top * FOOT; half = (r - l) / 2; lean = .6
     for _ in range(30): h = T * hypot(1, lean); lean = (half - 1.5 * flat + h) / (top - foot)
     up = top - ((V + h) / 2 - flat) / lean; s.box(l, 0, l + V, up); s.box(r - V, 0, r, up); P = [(l, top - (h - flat) / lean), (l, top), (l + flat, top)]; s.poly(*P, (l + half, top - (half - flat) / lean), *[(l + r - x, y) for x, y in P[::-1]], (l + half + flat / 2, foot), (l + half - flat / 2, foot))
 @on('M', '857/883')

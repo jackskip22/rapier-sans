@@ -218,7 +218,7 @@ def _(s): s.line((4.2, 21), (4.2, 4), (14, 4), (14, 15.4), ends=(0, 0)); s.line(
 def _(s): s.bow(12, 12.9, 7.1, 360, 90, (19.6, 20), ends=(0, 0)); [s.line((12 + d, 3), (12 + d, 11), ends=(0, 0)) for d in (-2.2, 2.2)]
 
 def draw(c, w):
-    f, most, own, grid = SIGNS[c]; v, k = stage(w, PLUS if c in MATHS else STAGES); v = min(v / U, most); k = 1 if c == '×' and w <= 620 else k; shut = max(0, min(1, (w - 620) / 180)); k = 1 + (k - 1) * own
+    f, most, own, grid = SIGNS[c]; v, k = stage(w, PLUS if c in MATHS else STAGES); v = min(v / U, most); k = 1 if c == '×' and w <= 620 else k; shut = max(0, min(1, (w - 700) / 100)); k = 1 + (k - 1) * own
     def made(v, size, wide=1, shut=0): s = Ink(v, grid * size, wide, shut); f(s); return s
     def tall(s): y = [y for g in s.P for e in g for _, y in e]; return max(y) - min(y)
     aim, size = max(18.2, tall(made(min(RIGHT, most), 1))), 1

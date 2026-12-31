@@ -1,6 +1,6 @@
 {
   "name": "rapier-sans",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "A geometric sans from Thin to Ultra Black",
   "license": "OFL-1.1",
   "repository": {
@@ -14,6 +14,8 @@
     "rapier-sans.css",
     "fonts",
     "!fonts/google",
+    "!fonts/korean",
+    "!fonts/japanese",
     "OFL.txt",
     "licenses"
   ]

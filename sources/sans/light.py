@@ -58,10 +58,10 @@ def w(s, c, m):
         s.band(x0, 528, x1, 0, h)
 
 @light('M')
-def M(s, c, m): shapes.em(s, m(94, 116), m(757, 748), m(66, 22), 710, m(50, 20), m(62, 22))
+def M(s, c, m): shapes.em(s, m(94, 116), m(757, 748), m(64.1, 22), 710, m(50, 20), m(62, 22))
 
 @light('N')
-def N(s, c, m): pen.string(s, m(98, 105), m(642.6, 635.6), m(66, 22), 710, m(50, 20), m(62, 22))
+def N(s, c, m): pen.string(s, m(98, 105), m(642.6, 635.6), m(64.1, 22), 710, m(50, 20), m(62, 22))
 
 def arms(s, m, x0, right, foot, top, k, j, t):
     up = t * hypot(1, k)

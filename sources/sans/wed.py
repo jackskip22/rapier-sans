@@ -1,14 +1,15 @@
 from math import cos, hypot, radians, sin
 from unicodedata import normalize
 from mono.lean import FLOOR, STEP
-from . import icons, italic, ringed
+from .floats import SQUARE
+from . import icons, italic, marks, ringed
 from .black import LOW, over
 from .signs import rows, size
 
 BELOW = {'\u0323': '\u0307', '\u032e': '\u0306'}
 ENDS = {'Ĳ': 'IJ', 'ĳ': 'ij', 'ij.line': 'ıȷ', 'ﬁ': 'fi', 'ﬂ': 'fl'}
 DOTTED = {'Ŀ': ('L', 'dot.cat.cap'), 'ŀ': ('l', 'dot.cat')}
-TIED = {*ENDS, *DOTTED}
+TIED = {*ENDS, *DOTTED, *marks.every(), marks.LINE, marks.TAILED, *marks.DRAWN}
 SIGNS = set('₱‽⁂✝☦‒₨₤฿₼₫‖⟨⟩\u0375')
 JOINTS = set('ҠҡҤҥ')
 KERN = {'fi': ((-48, -24, -19, -10, 0, 0, 0), (-61, -38, -33, -24, -9, -5, 4)), 'fl': ((-42, -18, -15, -8, 4, 7, 0), (-54, -32, -29, -22, 0, 0, 4)), 'ij': ((-32, -14, -24, -45, -73, -83, -21), (-30, -13, -22, -42, -55, -63, -13)), 'IJ': ((-18, -20, -22, -25, -21, -21, 0), (-18, -21, -23, -26, -23, -24, 0)), 'Rs': ((-11, -11, -11, -11, -15, -16, -26), (-12, -12, -13, -13, -17, -18, -28))}
@@ -20,10 +21,12 @@ def split(c):
     if c in CUT: return CUT[c][0], CUT[c][1]
     b, *m = normalize('NFD', c); return (normalize('NFC', b + ''.join(m[:-1])), m[-1]) if m else (c, None)
 def made(c):
+    if c in SQUARE: return False
     if c in ringed.ALL or c in icons.SIGNS or c in ('zero.zero', 'ij.line'): return True
+    if c in TIED: return True
     if len(c) > 1: return False
     if c in BELOW or c in TIED or c in SIGNS or c in JOINTS or c in CUT: return True
-    b, *m = normalize('NFD', c); return ord(c) >= 0x100 and (len(m) == 2 and b.isascii() or len(m) == 1 and (m[0] in '\u0323\u032e\u0331' or c in 'ǼǽǾǿẗ'))
+    b, *m = normalize('NFD', c); return ord(c) >= 0x100 and (len(m) == 2 and b.isascii() or len(m) == 1 and (m[0] in '\u0323\u032e\u0331' or c in 'ẗ'))
 
 def moved(P, dx, dy=0): return [[[(x + dx, y + dy) for x, y in e] for e in g] for g in P]
 def ends(P): ys = [y for g in P for e in g for _, y in e]; return min(ys), max(ys)
@@ -52,7 +55,7 @@ def accent(c, w, look):
 def beside(a, b, w, look): (P, wide), (Q, far) = look(a, w), look(b, w); air = at(w, *KERN[a + b][italic.ON]) if a + b in KERN else 0; return P + moved(Q, wide + air), wide + air + far
 def sign(c, w, look):
     if c in '✝☦': return cross(c, w)
-    if c == '‒': P, _ = look('–', w); wide = look('0', w)[1]; side = at(w, 44, 42, 40, 36, 34, 34, 16); return [stretched(P[0], side - 265 * by(), wide - side - 265 * by())], wide
+    if c == '‒': P, _ = look('–', w); from .letters import wider_as_before; wide = wider_as_before(look, '0', w)[1]; side = at(w, 44, 42, 40, 36, 34, 34, 16); return [stretched(P[0], side - 265 * by(), wide - side - 265 * by())], wide
     if c == '₨': return beside('R', 's', w, look)
     if c == '₤': P, wide = look('£', w); f, d = at(w, 1, .96, .92, .72, .6, .58, .5), at(w, 58, 64, 68, 72, 76, 76, 80); return P[:-1] + [thinned(P[-1], f, d), thinned(P[-1], f, -d)], wide
     if c == '₱':
@@ -68,7 +71,7 @@ def sign(c, w, look):
     if c in '⟨⟩':
         P, _ = look('|', w); l, r = size(moved_back(P, by())); lo, hi = ends(look('(', w)[0]); t = r - l; m = (lo + hi) / 2; d = (hi - lo) / 2 * .404; a = at(w, 60, 58, 56, 48, 44, 44, 24); wide = 2 * a + d + t; p = [(a + d, hi), (a + d + t, hi), (a + t, m), (a + d + t, lo), (a + d, lo), (a, m)]
         p = p if c == '⟨' else [(wide - x, y) for x, y in p[::-1]]; return [[[(x + (y - FLOOR) * by(), y) for x, y in e] for e in zip(p, p[1:] + p[:1])]], wide
-    P, wide = look('đ', w); a, z = size(moved_back(look('d', w)[0], by())); return P + [stretched(look('\u0331', w)[0][0], a, z)], wide
+    P, wide = look('đ', w); a, z = size(moved_back(look('d', w)[0], by())); return P + [stretched(look('dong.bar', w)[0][0], a, z)], wide
 def joint(c, w, look):
     if c in 'Ҡҡ':
         P, wide = look('K' if c == 'Ҡ' else 'к', w); Q, _ = look('Ъ' if c == 'Ҡ' else 'ъ', w); dx = low(Q[:1]) - low(P[:1]); return moved(P, dx) + Q[-1:], wide + dx
@@ -87,6 +90,7 @@ def cross(c, w):
     v, b = min(v * .92, 176), min(b * .92, 84); arm = at(w, 204, 204, 204, 214, 262, 280, 360); m = arm + v / 2 + 44; top, low = arm * .5 + v / 2, arm * .58 + v / 2; d = low * STEP * 2.0785
     return [box(m - v / 2, -60, m + v / 2, 797), box(m - arm - v / 2, 500 - b, m + arm + v / 2, 500), box(m - top, 690 - b, m + top, 690), poly((m - low, 175 + d - b / 2), (m - low, 175 + d + b / 2), (m + low, 175 - d + b / 2), (m + low, 175 - d - b / 2))], 2 * m
 def wed(c, w, look):
+    if c in marks.DRAWN or c in (marks.LINE, marks.TAILED) or marks.new(c): return marks.put(c, w, look)
     if c in ringed.ALL: return ringed.drawn(c, w)
     if c in icons.SIGNS:
         P, wide = icons.draw(c, w); s = by() if c in icons.MATHS else 0

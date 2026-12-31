@@ -1,6 +1,7 @@
 from math import atan, cos, radians, sin, tan
+from mono import shared
 
-CUT = radians(22.2)
+CUT = radians(shared.CUT)
 PULL = {700: 1, 800: 1.22, 900: 1.47, 1000: 2}
 ARM = {400: 401, 609: 400, 800: 398, 900: 397, 1000: 396}
 

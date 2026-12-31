@@ -43,6 +43,7 @@ ULTRA, MOST = 1300, ((300, 168, 146), (306, 168, 150), 2.12)
 CLOSE = {c: 107 for c in 'aegsæœß§'} | {c: 122 for c in 'S$&@%8RB'}
 INK = [0, False]
 CALM, OPENING = .5, 1
+CELL = [False]
 
 def hand(c, w):
     if w > FAT:
@@ -55,13 +56,13 @@ def hand(c, w):
     q = (w - 400) / 300
     if w <= 600:
         V, B = stroke(q)
-        return (V + INK[0], B + INK[0] * B / V, q, 1 + (CIRCLE - 1) * max(0, 300 - w) / 200 if c not in MATH | TRUE and pull(c) > 1 else 1)
+        return (V + INK[0], B + INK[0] * B / V, q, 1 + (CIRCLE - 1) * max(0, 300 - w) / 200 if not CELL[0] and c not in MATH | TRUE and pull(c) > 1 else 1)
     t = (w - 600) / (FAT - 600)
     mix = lambda a, b: a + (b - a) * t
     big = c.isupper() or c.isdigit()
     V, B = (mix(stroke(2 / 3)[0], 188 if not big else 202), mix(stroke(2 / 3)[1], CLOSE.get(c, 128 if not big else 143)))
     f = 1 - 0.1 * t if c == '4' else 1; far = 1 + (pull(c) - 1) * t * max(0, (w - 780) / (EDGE - 780)) if c in TRUE else mix(1, pull(c)) if c not in MATH else 1 + (pull(c) - 1) * t * min(1, max(.1, (w - 760) / 100))
-    if c.isdigit(): far = 1 + (far - 1) * (CALM if w <= 771 else CALM + (OPENING - CALM) * min(1, (w - 771) / 107))
+    if c.isdigit(): far = 1 if CELL[0] else 1 + (far - 1) * (CALM if w <= 771 else CALM + (OPENING - CALM) * min(1, (w - 771) / 107))
     return (V * f + INK[0], B * f + INK[0] * B / V, 2 / 3 + t * 2 / 3, far)
 
 def plain(c, w, k, end):

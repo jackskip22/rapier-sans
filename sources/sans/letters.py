@@ -3,18 +3,22 @@ from math import atan2, cos, degrees, hypot, pi, radians, sin, tan
 from unicodedata import normalize
 from mono.needs import PARTED, RAISED, SUNK
 from mono.lean import FLOOR, STEP, circle, leaned
-from . import black, italic, light, shapes, signs, stroke, swing, thin
+from mono.laws import shape
+from mono import shared as common
+from shapely.geometry import LineString
+from . import approved, black, italic, light, shapes, signs, stroke, swing, thin, floats
 from .pen import G, K, LEAN, RISE, Pen, angle, now, sized
 from .world import SAME
-from . import ringed
+from . import marks, ringed
+from .bolder import DOT, heavier
 from .wed import TIED, made, wed
-from .rules import EMPTY, LOOSE, OPEN, SPACE, characters, inked, old as before
+from .rules import EMPTY, LOOSE, OPEN, SPACE, SPACES, characters, inked, old as before
 
 OWN = set('.,:;…‘’“”\'"&@*?%+=×§−±÷≠‰¿~≈≅∫∓')
 STAGES = 100, 300, 400, 700, 880, 900, 1000
 AGED = (100, -4), (318, 0), (469, 0), (771, 0), (900, 0), (1000, 0), (1300, 0)
 FLAT = {'x': 70, 'X': 45, 'ҳ': 70, 'Ҳ': 45, 'Җ': 50, 'җ': 50, 'Z': 90, 'z': 40, 'k': 40, 'K': 25, 'V': 28, 'v': 28, 'A': 18, 'W': 14, 'w': 20, 'M': 14, 'N': 10, 'y': 18, 'к': 40, 'қ': 40, 'Қ': 25, 'И': 10, 'и': 10, 'м': 14, 'У': 18, 'Λ': 18, 'Δ': 18, 'λ': 24, 'χ': 40, 'Ж': 50, 'ж': 50, 'Σ': 40}
-ROUNDER = {'\u030a': 1.3, '\u0327': 1.35, '\u0303': 1.8, **dict.fromkeys('\u0302\u030c', 1.35)}
+ROUNDER = {'\u030a': 1.3, '\u0327': 1.35, **dict.fromkeys('\u0302\u030c', 1.35)}
 BLADE = {'\u0300': (226, -126, 0), '\u0301': (226, 126, 0), '\u030b': (196, 126, 252)}
 def blade(m, k):
     wide, lean, step = BLADE[m]; out = []
@@ -35,6 +39,7 @@ STRONG = {'©': (7, 9, 13), '®': (6, 7, 9), '℗': (6, 6, 6), 'Ⓓ': (6, 6, 6),
 THINNER = dict.fromkeys('¨·∶•', 6)
 ROOM = {100: (9, 4), 300: (9, 4), 400: (9, 4), 700: (7, 5), 880: (4, 3), 900: (5, 3), 1000: (0, 0)}
 
+def floated(c): return floats.CASED.get(c, c) in floats.ALL
 LONE = dict(zip('ˆˇ˘˙˚˛˜˝', '\u0302\u030c\u0306\u0307\u030a\u0328\u0303\u030b'))
 def shared(c): return c not in LONE and c != '₾' and not made(c) and (c not in SAME and c in 'ªº∉ℕℤℚℝℂ' or c not in SAME and not c.isalpha() and c not in OWN and len(normalize('NFD', c)) == 1 and c.isprintable() and c != ' ')
 SHARED = {c for c in map(chr, characters()) if shared(c)}
@@ -154,9 +159,25 @@ def curved(P):
 def short(P, wide): l, r = signs.size(P); d = (r - l) * .16; return [[[(l + (x - l) * .84, y) for x, y in e] for e in g] for g in P], wide - d
 ACROSS, ALONG = {100: 100, 300: 300, 400: 391, 609: 629, 800: 610, 900: 725, 1000: 735}, {100: 100, 300: 300, 400: 385, 609: 720, 800: 800, 900: 880, 1000: 925}
 def at_(table, w): k = [*table]; b = next((v for v in k[1:] if w <= v), k[-1]); a = k[k.index(b) - 1]; return table[a] + (table[b] - table[a]) * (w - a) / (b - a)
+KEPT = [False]
+def celled(w): return not KEPT[0] and 600 < w < 700
+def wider_as_before(look, *a):
+    was, KEPT[0] = KEPT[0], True
+    try: return look(*a)
+    finally: KEPT[0] = was
 def figure(c, w, shut=False):
-    wide = sign('0', w)[1]; x, y = at_(ACROSS, w), at_(ALONG, w) - along(w, 0, 0, 0, 0, 20, 25, 50) * (c in '3569'); P = [[[(p[0], q[1]) for p, q in zip(e, f, strict=True)] for e, f in zip(g, h, strict=True)] for g, h in zip(figure_(c, x), figure_(c, y), strict=True)]
-    if w <= 700: d = (wide - sign('0', x)[1]) / 2; return moved(opener(P, c == '9', w) if c in '69' and not shut else five(P) if c == '5' else P, d), wide
+    was, signs.CELL[0] = signs.CELL[0], celled(w)
+    try: P, wide = figure_cut(c, w, shut)
+    finally: signs.CELL[0] = was
+    if w >= 300 or KEPT[0]: return P, wide
+    P = moved(P, (signs.FIGURE - wide) / 2); l, r = signs.size(P); over = (r - l - signs.FIGURE + 2 * NEAREST) / 2
+    if c == '0' and over > 0: P = breathed(P, -over)
+    return P, signs.FIGURE
+def figure_cut(c, w, shut):
+    wide = sign('0', w)[1]; x, y = at_(ACROSS, w), at_(ALONG, w) - along(w, 0, 0, 0, 0, 20, 25, 50) * (c in '3569')
+    if celled(w): x, y = FIGURES
+    P = [[[(p[0], q[1]) for p, q in zip(e, f, strict=True)] for e, f in zip(g, h, strict=True)] for g, h in zip(figure_(c, x), figure_(c, y), strict=True)]
+    if w <= 700: d = (wide - sign('0', x)[1]) / 2; w = min(w, inked(700)); return moved(opener(P, c == '9', w) if c in '69' and not shut else five(P) if c == '5' else P, d), wide
     (l, r), (a, b) = signs.size(sign('0', w)[0]), signs.size(figure_('0', x))
     if c in '69': P = rounded(P, c == '9', along(w, 0, 0, 0, .3, .95, 1, 1))
     side = 16 if w == 1000 else max(40, (wide - r + l) / 2); k = (r - l) / (b - a); P = [[[(side + (x - a) * k, y) for x, y in e] for e in g] for g in P]; P = fuller(P, {900: 3, 1000: 31}.get(w, -2)); return opener(P, c == '9', w) if c in '69' and not shut else five(P) if c == '5' else P, r - l + 2 * side
@@ -172,17 +193,17 @@ def fuller(P, d):
             t = (b - a) * v[1] / c; at.append((x + a + t * u[0], y + t * u[1]))
         out.append([[p, q] if len(e) == 2 else [p, *((m[0] + (h[0] - o[0]) * ((q[0] - p[0]) / (e[3][0] - e[0][0]) if abs(e[3][0] - e[0][0]) > 2 else 1), m[1] + (h[1] - o[1]) * ((q[1] - p[1]) / (e[3][1] - e[0][1]) if abs(e[3][1] - e[0][1]) > 2 else 1)) for m, o, h in ((p, e[0], e[1]), (q, e[3], e[2]))), q] for e, p, q in zip(g, at, at[1:] + at[:1])])
     (l, r), (a, b) = signs.size(P), signs.size(out); return [[[(l + (x - a) * (r - l) / (b - a), y) for x, y in e] for e in g] for g in out]
-def figure_(c, w): P = curved(sign(c, w)[0]); return shouldered(P, w) if c == '0' else waisted(P, w) if c == '8' else P
+def figure_(c, w): P = curved(sign(c, w)[0]); return shouldered(P, inked(700) if signs.CELL[0] else w) if c == '0' else waisted(P, w) if c == '8' else P
 def shouldered(P, w):
     l, r = signs.size(P); m, grow = (l + r) / 2, along(w, 1.045, 1.055, 1.066, 1.055, 1.02, 1.01, 1); out = []
     for g in P:
-        a, b = signs.size([g]); ys = [y for e in g for _, y in e]; y0 = (min(ys) + max(ys)) / 2; k = along(w, 5 / 7, 5 / 7, 5 / 7, 5 / 7, .67, .64, K) + (0 if b - a > .98 * (r - l) else along(w, .016, .036, .036, .036, .05, .05, 0)); add = (r - l) * (grow - 1) / 2; f = 1 + 2 * add / (b - a); h = []
+        a, b = signs.size([g]); ys = [y for e in g for _, y in e]; y0 = (min(ys) + max(ys)) / 2; k = along(w, *[common.SHOULDER] * 4, .67, .64, K) + (0 if b - a > .98 * (r - l) else along(w, .016, .036, .036, .036, .05, .05, 0)); add = (r - l) * (grow - 1) / 2; f = 1 + 2 * add / (b - a); h = []
         for p, u, v, q in g: p, q = ((m + (x - m) * f, y) for x, y in (p, q)); side = abs(p[1] - y0) < 1; h.append([p, (p[0], p[1] + (q[1] - p[1]) * k) if side else (p[0] + (q[0] - p[0]) * K, p[1]), (q[0] + (p[0] - q[0]) * K, q[1]) if side else (q[0], q[1] + (p[1] - q[1]) * k), q])
         out.append(h)
     return out
 def five(P):
-    bowl, stem, bar = P; V, (l, r), B, (low, top) = stem[2][1][0] - stem[0][0][0], signs.size([bowl]), bar[0][1][1] - bar[0][0][1], (min(p[1] for e in bowl for p in e), 468); l -= 5; r += 3; m, y = (l + r) / 2, (low + top) / 2
-    ray = tan(radians(22.2)) * (top - low) / (r - l); lean = tan(radians(3.33)); arc = lambda x, h: [(m, h), (m + (x - m) * K, h), (x, y + (h - y) * K), (x, y)]
+    bowl, stem, bar = P; V, (l, r), B, (low, top) = stem[2][1][0] - stem[0][0][0], signs.size([bowl]), bar[0][1][1] - bar[0][0][1], (min(p[1] for e in bowl for p in e), 468); l -= common.BOWL[0]; r += common.BOWL[1]; m, y = (l + r) / 2, (low + top) / 2
+    ray = tan(radians(common.RAY)) * (top - low) / (r - l); lean = tan(radians(common.STEM)); arc = lambda x, h: [(m, h), (m + (x - m) * K, h), (x, y + (h - y) * K), (x, y)]
     def cut(C, way):
         at = lambda t, i: sum(k * p[i] for k, p in zip(((1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3), C)); s, t = 0, 1
         for _ in range(50): k = (s + t) / 2; s, t = (k, t) if (at(k, 1) - y) * way > (m - at(k, 0)) * ray else (s, k)
@@ -190,13 +211,13 @@ def five(P):
     over, under, high, deep = cut(arc(l, low), -1), cut(arc(l + V, low + B), -1), cut(arc(l, top), 1), cut(arc(l + V, top - B), 1); back = lambda e: e[::-1]
     ring = [[over[3], under[3]], back(under), arc(r - V, low + B), back(arc(r - V, top - B)), deep, [deep[3], high[3]], back(high), arc(r, top), back(arc(r, low)), over]
     b, by = deep[3]; xr = b + (710 - by) * lean; x = xr - V; a = (x - (710 - y - m * ray) * lean) / (1 + ray * lean)
-    end = r - (r - l) * .1; box = lambda *p: [[q, n] for q, n in zip(p, (*p[1:], p[0]))]
+    end = r - (r - l) * common.BAR; box = lambda *p: [[q, n] for q, n in zip(p, (*p[1:], p[0]))]
     return [ring, box((a, y + (m - a) * ray), (x, 710), (xr, 710), (b, by)), box((x, 710 - B), (x, 710), (end, 710), (end, 710 - B))]
 def waisted(P, w):
     f_, h_ = along(w, .56, .52, .5, .5, .5, .5, .5), along(w, 0, .7, 1, 1, 1, 1, 1)
     l, r = signs.size(P); m, out = (l + r) / 2, []; tall = {id(g): [f(y for e in g for _, y in e) for f in (min, max)] for g in P}; low = min(a for a, _ in tall.values())
     for pair in (sorted((g for g in P if (sum(tall[id(g)]) < 750) == under), key=lambda g: tall[id(g)][0] - tall[id(g)][1]) for under in (True, False)):
-        under = tall[id(pair[0])][0] == low; half = (r - l) / 2 * 1.037 * (1 if under else .89); lo, hi = tall[id(pair[0])]; y = (lo + hi) / 2 + (hi - lo) * (-.01 if under else .009); first = signs.size([pair[0]])
+        under = tall[id(pair[0])][0] == low; half = (r - l) / 2 * common.SEAT * (1 if under else common.HEAD); lo, hi = tall[id(pair[0])]; y = (lo + hi) / 2 + (hi - lo) * (common.SINKS if under else common.RISES); first = signs.size([pair[0]])
         for i, g in enumerate(pair):
             a, b = signs.size([g]); lo, hi = tall[id(g)]; h = half - (a - first[0]); at = lambda p: (m, hi if p[1] > (lo + hi) / 2 else lo) if abs(p[0] - (a + b) / 2) < 1 else (m + h * (1 if p[0] > m else -1), y); new = []
             for p, *_, q in g:
@@ -289,14 +310,33 @@ def plain(c, w, narrow=False):
 
 def hook(w, x):
     if w == 1000: P = hook(900, 0); return [[[(x + p * 1.3, y) for p, y in e] for e in g] for g in P]
-    s = Pen(w, even(w)); flat = lambda q: (q[0] + (8 - q[1]) * tan(radians(18)), 8) if q[1] > -20 else q; v, h, r = along(w, *HOOK), along(w, 22, 50, 64, 82, 86, 88, 114.4), along(w, 46, 46, 48, 52, 54, 56, 72.8); foot = along(w, -196, -196, -196, -204, -208, -210, -210) + h / 2
-    s.flow(v, h, (x, along(w, 9, 22, 26, 26, 26, 26, 26), -108), (x - r, -92, -90), (x - r + along(w, 58, 58, 62, 80, 88, 92, 119.6), foot, 0), (x + along(w, 46, 50, 54, 70, 78, 82, 106.6), foot, 0)); return [[[flat(q) for q in e] for e in g] for g in s.P]
-def seat(w): return along(w, 12, *[.56 * v + 4 for v in HOOK[1:]])
+    s = Pen(w, even(w)); cut = along(w, 0, 8, 8, 8, 8, 8, 8); flat = lambda q: (q[0] + (cut - q[1]) * tan(radians(18)), cut) if q[1] > -20 else q; v, h, r = along(w, *HOOK), along(w, 22, 50, 64, 82, 86, 88, 114.4), along(w, 46, 46, 48, 52, 54, 56, 72.8); foot = along(w, -196, -196, -196, -204, -208, -210, -210) + h / 2
+    s.flow(v, h, (x, along(w, 9, 22, 26, 26, 26, 26, 26), -108), (x - r, -92, -90), (x - r + along(w, 58, 58, 62, 80, 88, 92, 119.6), foot, 0), (x + along(w, 46, 50, 54, 70, 78, 82, 106.6), foot, 0)); k = lambda a, b: (a[0] + .3 * (b[0] - a[0]), a[1] + .3 * (b[1] - a[1]))
+    return [[[flat(e[0]), k(flat(e[0]), e[2]), *e[2:]] if len(e) == 4 and e[0][1] > -20 else [*e[:2], k(flat(e[3]), e[1]), flat(e[3])] if len(e) == 4 and e[3][1] > -20 else [flat(q) for q in e] for e in g] for g in s.P]
+def seat(w): return marks.bent(w) * .7
 def hat(k, w, up):
     g = [(184, 592), (283, 718), (317, 718), (416, 592), (388, 592), (300, 703), (212, 592)]; g = g if up else [(600 - x, 1310 - y) for x, y in g]
     x, y = k[0][0][0]; i = min(range(7), key=lambda i: (g[i][0] - x) ** 2 + (g[i][1] - y) ** 2); g = g[i:] + g[:i]; return [[[a, b] for a, b in zip(g, g[1:] + g[:1])]]
-def crown(m, w, b=''):
-    k = marked(lambda old: signs.mark(m, old), min(w, 540) if m == '\u0306' else min(w, 900) if m in '\u030a\u0327' else 700 if m == '\u0303' and w == 1000 else w)
+def onward(P):
+    def quarter(e):
+        p, q, r, z = e; up = p[1] > z[1]; out = lambda i: not min(p[i], z[i]) - .01 <= q[i] <= max(p[i], z[i]) + .01 or not min(p[i], z[i]) - .01 <= r[i] <= max(p[i], z[i]) + .01
+        if not out(0) and not out(1): return e
+        k = lambda a, b: a + .6 * (b - a); return [p, (p[0], k(p[1], z[1])), (k(z[0], p[0]), z[1]), z] if up else [p, (k(p[0], z[0]), p[1]), (z[0], k(z[1], p[1])), z]
+    return [[quarter(e) if len(e) == 4 else e for e in g] for g in P]
+def waved(w):
+    P = letter_('~', min(w, 700))[0]; l, r, _, _ = floats.size(P); wide, thick = along(w, 262, 293, 315, 357, 385, 389, 640), along(w, 18, 50, 64, 80, 86, 88, 96); lo, hi = along(w, 610, 598, 594, 592, 592, 592, 596), along(w, 714, 724, 730, 736, 742, 744, 744)
+    k = 1
+    for _ in range(30): Q = floats.mapped(floats.ribbon(floats.mapped(P, lambda x: x, lambda y: y * k), thick), lambda x: 300 + (x - (l + r) / 2) * wide / (r - l), lambda y: y); b, t = floats.size(Q)[2:]; k *= (hi - lo - thick) / max(1, t - b - thick)
+    out = []
+    for g in Q:
+        g = [[(x, y + lo - b) for x, y in e] for e in g]
+        for i, e in enumerate(g):
+            if len(e) == 2: y = (e[0][1] + e[1][1]) / 2; g[i] = [(e[0][0], y), (e[1][0], y)]; g[i - 1][-1] = g[i][0]; g[(i + 1) % len(g)][0] = g[i][1]
+        out.append(g)
+    return out
+def crown(m, w, b=''): return moved(marks.OVER[m](w), 300, marks.FOOT + marks.at(w, marks.AIR)) if m in marks.OVER else waved(w) if m == '\u0303' else onward(crowned(m, w, b)) if m == '\u0306' else crowned(m, w, b)
+def crowned(m, w, b):
+    k = marked(lambda old: signs.mark(m, old), min(w, 540) if m == '\u0306' else min(w, 900) if m in '\u030a\u0327' else w)
     if m == '\u0304' and w > 700: f = {880: 1.25, 900: 1.3, 1000: 1.4 if b and b in 'iI' else 1.9}[w]; return [[[(300 + (x - 300) * f, y) for x, y in e] for e in g] for g in k]
     if w == 1000 and m in BLADE: return blade(m, k)
     if w == 1000 and m in ROUNDER: f = ROUNDER[m]; return [[[(300 + (x - 300) * f, y) for x, y in e] for e in g] for g in k]
@@ -321,10 +361,14 @@ def stressed(c, w):
         P, wide = plain(b, w) if c != '΅' else ([], 420); x = sum(signs.size(P)) / 2 if P else 210; two = marked(lambda old: signs.mark('\u0308', old), w); l, r = signs.size(two[:1]); a, z = signs.size(k); d = (z - a) / 2 + along(w, 22, 24, 24, 18, 14, 14, 14)
         P = P + moved(two[:1], x - d - r) + moved(two[1:], x + d - signs.size(two[1:])[0]) + moved(k, x - (a + z) / 2, 24); lo, hi = signs.size(P); room = max(0, 30 - lo); return moved(P, room), max(wide + room, hi + room + 30)
     P, wide = plain(SAME.get(b, b), w); k = moved(k, 24 - signs.size(k)[0], signs.RISE - 178); low = min(y for g in k for e in g for _, y in e); d = max(0, signs.size(k)[1] + along(w, 40, 40, 38, 30, 26, 26, 26) - signs.rows(P, low, 720)[0]); return moved(P, d) + k, wide + d
+def seated_round(P):
+    xs, ys = zip(*[signs.split(e, t / 24)[0][-1] for g in P for e in g for t in range(25)]); low, high, m = min(ys), max(ys), (min(xs) + max(xs)) / 2; k = 562 / (high - low)
+    return [[[(m + (x - m) * k, -16 + (y - low) * k) for x, y in e] for e in g] for g in P]
 def letter_(c, w):
     if c in 'ΆΈΉΊΌΎΏΐΰ΅': return stressed(c, w)
     if c in ACCENTED: return accented(c, w)
     P, wide = plain(c, w)
+    if c == 's' and 400 < w < 880: P = seated_round(P)
     if black.heavy(w) and len(c) == 1 and c.isalpha(): P = black.laid(c, P, w)
     if black.heavy(w) and c in black.ENDS: P = black.finished(P, c)
     if c not in 'æœ': return P, wide
@@ -357,7 +401,7 @@ def sealed(c):
         return [oval(x, mid, R * f, R), oval(x, mid, R * f - v * (1 + (f - 1) * .7), R - v, True), *[[[(x + (a - m) * f + (0 if c == 'C' else 6 * q), b) for a, b in e] for e in g] for g in P]], 2 * x
     return draw
 def trade(w):
-    k, t = .5, along(w, 22, 46, 56, 78, 84, 88, 108); P, Q = (small(c, k, t, y=710 * (1 - k)) for c in 'TM'); side, gap = along(w, 30, 28, 26, 24, 20, 20, 12), along(w, 60, 56, 52, 44, 38, 38, 36); (a, b), (l, r) = signs.size(P), signs.size(Q); return moved(P, side - a) + moved(Q, side + b - a + gap - l), 2 * side + b - a + gap + r - l
+    k, t = .5, along(w, 22, 46, 56, 78, 84, 88, 108); P, Q = (small(c, k, t, y=710 * (1 - k)) for c in 'TM'); Q = posted(Q); side, gap = along(w, 30, 28, 26, 24, 20, 20, 12), along(w, 60, 56, 52, 44, 38, 38, 36); (a, b), (l, r) = signs.size(P), signs.size(Q); return moved(P, side - a) + moved(Q, side + b - a + gap - l), 2 * side + b - a + gap + r - l
 def raised(c, k, y, side=34):
     def draw(w): P = little(c, w, y=y) if c.isdigit() else small(c, k, along(w, *RAISED_), y=y); l, r = signs.size(P); return moved(P, side - l), r - l + 2 * side
     return draw
@@ -405,7 +449,7 @@ def dotted(c, room, x, y):
     def draw(w): wide = along(w, *room); P = upright('·', w)[0]; l, r = signs.size(P); lo, hi = [f(q for g in P for e in g for _, q in e) for f in (min, max)]; stem_ = signs.rows(upright(c, w)[0], 300, 400)[1] - upright(c, w)[1]; return moved(P, (stem_ + wide + signs.rows(upright(c, w)[0], 300, 400)[0]) / 2 + x - (l + r) / 2, y - (lo + hi) / 2), wide
     return draw
 def flipped(c, over):
-    def draw(w): P, wide = letter_(c, w); return [[[(p if over else wide - p, 710 - q if over else q) for p, q in e[::-1]] for e in g[::-1]] for g in P], wide
+    def draw(w): P, wide = wider_as_before(letter_, c, w); return [[[(p if over else wide - p, 710 - q if over else q) for p, q in e[::-1]] for e in g[::-1]] for g in P], wide
     return draw
 def struck(c, level=(), upright=(), lean=0):
     def draw(w):
@@ -420,14 +464,19 @@ def linked(c, high):
     return draw
 SMALL |= {'f.roof': linked('f', True), 't.floor': linked('t', False)}
 def undotted(c): return lambda w: (lambda P, wide: ([g for g, h in zip(P, raw(c, 400)[0], strict=True) if not black.round_(h)], wide))(*raw(c, w))
-SMALL |= {'iogonek.line': undotted('į'), 'isuper.line': undotted('ⁱ'), 'isub.line': undotted('ᵢ')}
+SMALL |= {'isuper.line': undotted('ⁱ'), 'isub.line': undotted('ᵢ')}
 SMALL |= {c: sunk(a, SINK) for c, a in SUNK.items()} | {c: sunk(a, UP) for c, a in DOWN.items()} | {'slash.frac': slashed, 'dot.cat': dotted('l', (64, 64, 64, 96, 80, 80, 152), 0, 304), 'dot.cat.cap': dotted('L', (24,) * 7, 44, 355), '∀': flipped('A', True), '∃': flipped('E', False), '∂': flipped('6', False), '₩': struck('W', (355,)), '₦': struck('N', (272, 438)), '₵': struck('C', upright=(0,)), '₡': struck('C', upright=(-70, 70), lean=120), '₲': struck('G', upright=(0,))}
+def low(c):
+    def draw(w):
+        far, C = sign(c, w)[1], letter_(',', w)[0]; a, b = signs.size(C); step = letter_('”', w)[1] - letter_('’', w)[1]; x = (far - (b - a) - step * (c == '„')) / 2 - a; return sum((moved(C, x + step * i) for i in range(1 + (c == '„'))), []), far
+    return draw
+SMALL |= {c: low(c) for c in '‚„'}
 SPLIT = {c: ('⁰¹²³⁴⁵⁶⁷⁸⁹'[int(v[0])], ''.join('⁰¹²³⁴⁵⁶⁷⁸⁹'[int(d)] for d in v[2:])) for c, v in PARTED.items()}
 SMALL |= {c: parted(*v) for c, v in SPLIT.items()}
 PIECES = {c: [a] for c, a in (SUNK | DOWN).items()} | {c: [a, 'slash.frac', *b] for c, (a, b) in SPLIT.items()}
-EXTRA = [*DOWN, 'slash.frac', 'dot.cat', 'dot.cat.cap', 'f.roof', 't.floor', 'zero.zero', 'i.dot', 'iogonek.line', 'ij.line', 'isuper.line', 'isub.line', *ringed.EXTRA]
+EXTRA = [*DOWN, 'slash.frac', 'dot.cat', 'dot.cat.cap', 'f.roof', 't.floor', 'zero.zero', 'i.dot', 'iogonek.line', 'ij.line', 'isuper.line', 'isub.line', marks.LINE, *marks.LOW, *ringed.EXTRA, *floats.CASED]
 SAME['i.dot'] = 'i'
-PIECES |= ringed.PIECES
+PIECES |= ringed.PIECES | marks.composed()
 
 def thinner(P, d):
     out = []; far = lambda e: hypot(e[-1][0] - e[0][0], e[-1][1] - e[0][1]); u = lambda a, b: ((b[0] - a[0]) / (hypot(b[0] - a[0], b[1] - a[1]) or 1), (b[1] - a[1]) / (hypot(b[0] - a[0], b[1] - a[1]) or 1))
@@ -465,7 +514,7 @@ def touched(c, P, w):
 LOOSE_ = -290
 def loose(m, w):
     if m == '\u0328': return hook(w, LOOSE_), 0
-    if m == '\u0331': P = crown('\u0304', w); up = [y for g in P for e in g for _, y in e]; return moved(P, LOOSE_ - 300, 530 - min(up) - max(up)), 0
+    if m in ('\u0331', 'dong.bar'): P = crown('\u0304', w) if m == '\u0331' else crowned('\u0304', w, ''); up = [y for g in P for e in g for _, y in e]; return moved(P, LOOSE_ - 300, 530 - min(up) - max(up)), 0
     return moved(crown(m, w), LOOSE_ - 300), 0
 def spots(c, w):
     c = SAME.get(c, c)
@@ -493,32 +542,62 @@ def seams(c, on, text=None):
 def dots(c): return spotted(c, italic.ON, now.text)[0]
 def homes(c): return spotted(c, italic.ON, now.text)[1]
 @cache
-def spotted(c, on, text): P = raw(c, 400)[0] if black.dotted(c) else []; return [i for i, g in enumerate(P) if black.round_(g)], P
+def spotted(c, on, text):
+    P = raw(c, 400)[0] if black.dotted(c) else []
+    back = len(P) if normalize('NFD', c)[0] in 'Mм' else 0
+    return [i - back for i, g in enumerate(P) if black.round_(g)], P
+def dots_in(c, P): return [i % len(P) for i in dots(c)]
 def eight(c, P):
-    at = dots(c); return [black.eighth(g, homes(c)[i]) if i in at else g for i, g in enumerate(P)] if at else P
-BARE = {'i': 'ı', 'j': 'ȷ', 'і': 'ı', 'ј': 'ȷ', 'į': 'iogonek.line', 'ĳ': 'ij.line', 'ⁱ': 'isuper.line', 'ᵢ': 'isub.line'}
+    at = dots(c) and dots_in(c, P); home = dict(zip(at, dots(c))); return [black.eighth(g, homes(c)[home[i]]) if i in home else g for i, g in enumerate(P)] if at else P
+BARE = {'i': 'ı', 'j': 'ȷ', 'і': 'ı', 'ј': 'ȷ', 'į': 'iogonek.line', 'ĳ': 'ij.line', 'ⁱ': 'isuper.line', 'ᵢ': 'isub.line', 'ị': marks.LINE}
 OVER = 8
 @cache
 def tops(w, text, on): return *(max(y for g in lettered(c, w)[0] for e in g for _, y in e) for c in 'uo'), signs.rows(lettered('l', w)[0], 300, 400)
-def stood(P, w, t=False, above=0):
-    flat, high, (a, b) = tops(w, now.text, italic.ON); d = high - OVER - flat; tops_ = (lambda y: y > above) if above else lambda y: flat - 2.6 < y < flat + .6; level = [(e[0][1], abs(e[1][0] - e[0][0])) for g in P for e in g if len(e) == 2 and abs(e[0][1] - e[1][1]) < .01]
-    rise = (1 - RISE) * d if t else 0
-    under = {y for y, long in level if flat - (b - a) * 1.2 < y < flat - (b - a) * .4 and long > 8} if any(tops_(y) and long > (b - a) * 1.25 for y, long in level) else (); lean = STEP if italic.ON else 0
+def stood(P, w, t=False, above=0, arm=False):
+    flat, high, (a, b) = tops(w, now.text, italic.ON); near = lambda y: flat - 6 < y < flat + 1.2; level = [(e[0][1], abs(e[1][0] - e[0][0])) for g in P for e in g if len(e) == 2 and abs(e[0][1] - e[1][1]) < .01]
+    flats = {y for y, _ in level if near(y)}; tops_ = (lambda y: y > above) if above else lambda y: any(abs(y - v) < .6 for v in flats)
+    d = high - OVER - max((y for y, _ in level if near(y)), default=flat); rise = (1 - RISE) * d if t else 0
+    under = {y for y, long in level if flat - (b - a) * 1.2 < y < flat - (b - a) * .4 and long > 8} if arm or any(tops_(y) and long > (b - a) * 1.25 for y, long in level) else (); lean = STEP if italic.ON else 0
     return [[[(x + d * lean, y + d) if tops_(y) or any(abs(y - u) < .6 for u in under) else (x, y + rise * (y > flat + 60)) for x, y in e] for e in g] for g in P]
+def twin(c): return SAME[c] if c in SAME and SAME[c] in floats.ALL else c
 def letter(c, w):
+    c = twin(c)
+    if c == '|': P, wide = lettered(c, w); (lo, hi), (a, b) = ((min(v), max(v)) for v in ([y for g in Q for e in g for _, y in e] for Q in (P, lettered('[', w)[0]))); lean = STEP if italic.ON else 0; up = lambda y: a + (y - lo) * (b - a) / (hi - lo); return [[[(x + (up(y) - y) * lean, up(y)) for x, y in e] for e in g] for g in P], wide
+    if c in floats.ROUND + floats.ARROWS + floats.AT: P, wide = lettered(c, w); ys = [y for g in P for e in g for _, y in e]; return moved(P, 0, (side_of(w) - min(ys) - max(ys)) / 2), wide
+    if c in floats.CASED: P, wide = letter(floats.CASED[c], w); return moved(P, 0, floats.LIFT - side_of(w) / 2), wide
     P, wide = lettered(c, w); own = SAME.get(c, c)
-    return (stood(P, w, own in {'t', 'ţ', 'ț', 'ŧ', 't.floor'}, {'z': 265, 'м': 20, 'и': 265}.get(own, 0)), wide) if w < 880 and SAME.get(c, c).islower() and (len(c) == 1 or narrow(c)) else (P, wide)
-def lettered(c, w):
+    return (stood(P, w, own in {'t', 'ţ', 'ț', 'ŧ', 't.floor'}, {'z': 265, 'м': 20, 'и': 265}.get(own, 0), root_(c) == 'r'), wide) if w < 880 and c not in 'ªº' and SAME.get(c, c).islower() and (len(c) == 1 or narrow(c)) else (P, wide)
+def armed(P):
+    out_, in_ = (min(x for e in g for x, _ in e) for g in P[:2]); mid = next(e[0][1] for e in P[0] if abs(e[0][0] - out_) < .5); foot = min(y for e in P[2] for _, y in e)
+    near = lambda q: ((out_ if q[0] < (out_ + in_) / 2 else in_), mid) if abs(q[1] - foot) < .5 else q; g = [[near(q) for q in e] for e in P[2]]
+    P = [*P[:2], [[e[0], (e[0][0], e[1][1]) if e[0][1] == mid else e[1], (e[3][0], e[2][1]) if e[3][1] == mid else e[2], e[3]] if len(e) == 4 else e for e in g]]
+    return P
+def lettered(c, w): P, wide = even_(c, w); return (armed(P) if SAME.get(c, c) == 'б' and not italic.ON else P), wide
+PAST = {'Ω': lambda y: y < .4, 'ζ': lambda y: y > 701}
+def kept_in(g, past):
+    g = [list(e) for e in g]
+    for i, e in enumerate(g):
+        if len(e) == 4 and past(e[0][1]) and not past(e[3][1]):
+            lo, hi = 0, 1; mix = lambda p, q, u: (p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u)
+            for _ in range(40):
+                u = (lo + hi) / 2; a, b, c = mix(e[0], e[1], u), mix(e[1], e[2], u), mix(e[2], e[3], u); d, f = mix(a, b, u), mix(b, c, u); at = mix(d, f, u); lo, hi = (u, hi) if past(at[1]) else (lo, u)
+            g[i] = [at, f, c, e[3]]; g[i - 1] = [mix(g[i - 2][0], at, .5), at]; g[i - 2] = [g[i - 2][0], g[i - 1][0]]
+    return g
+def even_(c, w):
     P, wide = grown(c, w); b = SAME.get(c, c)
-    return (stroke.evened(P, lambda u: 22, 60, .7, 2.1, True), wide) if w == 100 and (b.isalnum() and len(b) == 1 or narrow(b)) and not made(b) and b not in ringed.ALL else (P, wide)
+    if w != 100 or not (b.isalnum() and len(b) == 1 or narrow(b)) or made(b) or b in ringed.ALL: return P, wide
+    P = stroke.evened(P, lambda u: 22, 60, .7, 2.1, True); return ([kept_in(g, PAST[b]) for g in P] if italic.ON and b in PAST else P), wide
+def leant(g):
+    def on(p, q): dx, dy = q[0] - p[0], q[1] - p[1]; return (p[0] + dy * STEP, q[1]) if abs(dx) < .3 * abs(dy) else q
+    return [[e[0], on(e[0], e[1]), on(e[3], e[2]), e[3]] if len(e) == 4 else e for e in g]
 def grown(c, w):
     c = SAME.get(c, c)
     if made(c): return wed(c, w, lettered)
     if at := seams(c, italic.ON, now.text): P, wide = bent(c, w); at = [(n, i + sum(m == n and (j < i or j == i and a) for m, j, a in (corners(c) if italic.ON and italic.leans(c) else ())), slim) for n, i, slim in at]; return black.sewn(P, at, STEP if italic.ON and italic.leans(c) else 0), wide
     if w != 800: P, wide = bent(c, w); return eight(c, P), wide
-    (P, wide), at = halfway(c), dots(c); P, A, B = list(P), lettered(c, 700)[0], lettered(c, 900)[0]
+    (P, wide) = halfway(c); at = dots(c) and dots_in(c, P); P, A, B = list(P), lettered(c, 700)[0], lettered(c, 900)[0]
     for i in at:
-        shift = 0 if not c.isalpha() else sum(signs.size([P[i]])) / 2 - (sum(signs.size([A[i]])) + sum(signs.size([B[i]]))) / 4; P[i] = moved(black.mixed(([A[i]], 0), ([B[i]], 0))[0], shift)[0]
+        shift = 0 if not c.isalpha() else sum(signs.size([P[i]])) / 2 - (sum(signs.size([A[i]])) + sum(signs.size([B[i]]))) / 4; P[i] = leant(moved(black.mixed(([A[i]], 0), ([B[i]], 0))[0], shift)[0]) if italic.ON else moved(black.mixed(([A[i]], 0), ([B[i]], 0))[0], shift)[0]
     if not at and c not in black.WIDE: return P, wide
     l, r = signs.rows(halfway('l')[0], 300, 400); return blocked(c, P, wide, at, r - l)
 def blocked(c, P, wide, at, V):
@@ -542,8 +621,14 @@ def across(g, y):
 def halfway(c):
     if black.dotted(c) and not c.isalpha() or c in black.WIDE: return black.mixed(bent(c, 700), bent(c, 900))
     P, wide = black.mixed(bent(c, 700), bent(c, 880)); Q = bent(c, 900)[0]; A = bent(c, 700)[0]
-    if root_(c) in 'ft': P = [[[(p[0], (a[1] + q[1]) / 2) for p, a, q in zip(*es)] for es in zip(*gs)] for gs in zip(P, A, Q)]
+    if root_(c) in 'frt': lean = STEP if italic.ON else 0; P = [[[(p[0] + ((a[1] + q[1]) / 2 - p[1]) * lean, (a[1] + q[1]) / 2) for p, a, q in zip(*es)] for es in zip(*gs)] for gs in zip(P, A, Q)]
+    if root_(c) in 'Mм': P = [abreast(P[0]), *P[1:]]
+    if c == '™': P = [*P[:-1], abreast(P[-1])]
     return P, wide
+def abreast(g):
+    p = [e[0] for e in g]
+    def meet(o, u, q, v): (a, b), (c, d) = ((y[0] - x[0], y[1] - x[1]) for x, y in (u, v)); t = ((q[0] - o[0]) * d - (q[1] - o[1]) * c) / (a * d - b * c); return o[0] + a * t, o[1] + b * t
+    p[11], p[8] = meet(p[10], (p[2], p[3]), p[12], (p[0], p[1])), meet(p[9], (p[4], p[3]), p[7], (p[6], p[5])); return ringed_(*p)
 def root_(c): return normalize('NFD', SAME.get(c, c))[0]
 def flush(P):
     (a, y), (b, _) = P[0][5][1], P[1][0][0]; d = max(0, b + 1.5 - a); g = [list(e) for e in P[0]]
@@ -570,11 +655,13 @@ def joined(P, c, w, k):
 def bare(c, w, P, k): P = black.kept(joined(tilted(P, *pens(c, w), k), c, w, k) if c in '69' and w > 410 else tilted(P, *pens(c, w), k), P); P = flush(P) if c == '5' and w < 900 else under(P) if c == '7' and w < 900 else P; return black.drawn(P, 8) if c in 'æœ' and w == 900 else P
 @cache
 def corners(c):
+    if c in floats.CASED: return corners(floats.CASED[c])
     was, out = now.text, set()
     for text in (0, 1): sized(text); out |= tucks_(c)
     sized(was); return out
 def tucks_(c): return set() if c == '7' or made(c) else {k for w in (100, 300, 400, 700, 880, 900) if any(pens(c, w)) for P in [upright(c, w)[0]] for k, *_ in black.tucks(bare(c, w, P, slim(c, w)), P)}
 def bent(c, w):
+    if c in floats.CASED: return letter(c, w)
     if w == 800: return halfway(SAME.get(c, c))
     c = SAME.get(c, c)
     if made(c): return wed(c, w, bent)
@@ -584,12 +671,18 @@ def pole(w): a, b = signs.rows(plain('l', w)[0], 300, 400); return b - a
 def stalked(P, w):
     l, r = signs.size(P[:1]); a, b = signs.size(P[1:2]); ys = [[y for e in g for _, y in e] for g in P[:2]]; low, top, m = min(ys[0]), max(ys[0]), (l + r) / 2; H = top - low; k = tan(radians(LEAN)); wide = (a - l if w <= 700 else ((a - l) * (min(ys[1]) - low)) ** .5) / cos(radians(LEAN)); ax = lambda y: m + (low + H / 2 - y) * k; n = min(1, max(0, (w - inked(400)) / (inked(700) - inked(400)))); u, v = low + (.333 + .044 * n) * H, low - (.035 + .02 * n) * H
     p = [(ax(v) - wide / 2, v), (ax(u) - wide / 2, u), (ax(u) + wide / 2, u), (ax(v) + wide / 2, v)]; return P[:2] + black.aligned([[[x, y] for x, y in zip(p, p[1:] + p[:1])]], P[2:])
-def upright(c, w): P, wide = standing(c, w); b = normalize('NFD', c)[0]; return (swing.cut(P, w) if b == 'a' and c != 'æ' else braced(P) if c in ('z', 'Z') else P), wide
+def middled(P, w):
+    V = (lambda v: v[1] - v[0])(signs.size(P[:1])); l = signs.size(P[2:3])[0]; r = max(e[0][0] for e in P[1] if abs(e[0][1]) < 1); d = (V - r + l) / 2
+    return [P[0], *[[[(x + (d if abs(x - r) < .6 else -d if abs(x - l) < .6 else 0) * (y < 500), y) for x, y in e] for e in g] for g in P[1:3]], *P[3:]] if w <= 700 and abs(d) < 12 else P
+def upright(c, w): P, wide = standing(c, w); b = normalize('NFD', c)[0]; P = middled(P, w) if b == 'm' else P; return (swing.cut(P, w) if b == 'a' and c != 'æ' else braced(P) if c in ('z', 'Z') else posted(P) + P[3:] if b in 'Mм' else P), wide
+def posted(P):
+    (l, a), (b, r) = (signs.size([g]) for g in P[:2]); V = [e[0] for e in P[2]]; at = lambda x, p, q: p[1] + (x - p[0]) * (q[1] - p[1]) / (q[0] - p[0])
+    low = min(y for e in P[0] for _, y in e); return [ringed_((l, low), *V[1:6], (r, low), (b, low), (b, at(b, V[6], V[7])), V[7], V[8], (a, at(a, V[8], V[0])), (a, low))]
 @cache
 def period(w, text): g = raw('.', w)[0][0]; ys = [y for e in g for _, y in e]; return max(ys) - min(ys), min(ys)
 def spotless(c, P, w):
-    size, low = period(w, now.text); out = list(P)
-    for i in dots(c) if c != '.' and c not in 'ᵢⁱ' and not c.startswith('dot.cat') else ():
+    size, low = period(w, now.text)[0], 0; out = list(P)
+    for i in dots_in(c, P) if dots(c) and c not in 'ᵢⁱ' and not c.startswith('dot.cat') else ():
         xs, ys = zip(*[q for e in P[i] for q in e]); l, r, b, t = min(xs), max(xs), min(ys), max(ys); y = low if b < 40 and c != '÷' else t - size if c in '¡¿' else max(b, (b + t - size) / 2) if normalize('NFD', c)[-1] in '\u0307\u0308\u0301\u0300\u0304\u030c' or c in '¨˙' else (b + t - size) / 2
         out[i] = [[((l + r - size) / 2 + (p - l) * size / (r - l), y + (q - b) * size / (t - b)) for p, q in e] for e in P[i]]
     return out
@@ -601,28 +694,89 @@ def standing(c, w):
         low = max(y for e in P[1] for _, y in e); waist = [x for e in P[0] for x, y in e if abs(y - low) < 1]
         P = [[[(x, y - 24 if waist and abs(y - low) < 1 and x < min(waist) + 1 else y) for x, y in e] for e in P[0]], *P[1:]]
     if not black.heavy(w) or len(c) == 1 and ord(c) in LOOSE and not dots(c): return P, wide
+    if c in 'γүұ': P = [[[(x, black.LOW[w] if abs(y - 530) < .01 else y) for x, y in e] for e in g] for g in P]
     if w == 900 and normalize('NFD', c)[0] in 'yуУ': g = P[1]; (x, y), (u, v) = g[1]; q = u + (x - u) * 4 / (y - v), v + 4; P = [P[0], [g[0], [g[1][0], q], [q, g[2][1]], *g[3:]], *P[2:]]
     if c == 'Ŋ' and w == 1000: P = P[:3] + [[[(x, 0 if -60 < y < 5 else y) for x, y in e] for e in g] for g in P[3:]]
     if c in 'Ыы': a, b = signs.size(P[:-1])[1], signs.size(P[-1:])[0]; d = a + {900: 80, 1000: 32}[w] - b; P, wide = P[:-1] + moved(P[-1:], d), wide + d
-    if dots(c) or c in black.WIDE: P, wide = black.block(c, w, P, wide, dots(c), pole(w))
+    if dots(c) or c in black.WIDE: P, wide = black.block(c, w, P, wide, dots(c) and dots_in(c, P), pole(w))
     if c == '″': d = max(abs(e[0][0] - e[1][0]) for e in P[0] if abs(e[0][1] - e[1][1]) < .01) + black.STEP[w]; l = min(range(2), key=lambda i: signs.size([P[i]])[0]); far = signs.size([P[1 - l]])[0]; P = [P[l] if i == l else moved([P[1 - l]], signs.size([P[l]])[0] + d - far)[0] for i in range(2)]; wide += signs.size([P[1 - l]])[0] - far
-    if w == 1000 and P and c not in LEFT_ and not c.startswith('dot.cat') and not (len(c) == 1 and ord(c) in LOOSE) and not c.isdigit(): l, r = signs.size(P); P, wide = moved(P, 16 - l), r - l + 32
+    if w == 1000 and P and c not in LEFT_ and c not in floats.SQUARE and not c.startswith('dot.cat') and not (len(c) == 1 and ord(c) in LOOSE) and not c.isdigit(): l, r = signs.size(P); P, wide = moved(P, 16 - l), r - l + 32
     return level(c, P, w) if c in signs.MATH else (P, wide)
-def level(c, P, w): wide = upright('+', w)[1]; return moved(P, (wide - sum(signs.size(P))) / 2), wide
+def level(c, P, w): wide = floating('+', w)[1]; return moved(P, (wide - sum(signs.size(P))) / 2), wide
 LEFT_ = '—_'
+def footed(P):
+    flag = min(x for g in P for e in g for x, y in e if y > 300)
+    return [[[(max(x, flag) if y < 300 else x, y) for x, y in e] for e in g] for g in P]
+def side_of(w): return max(y for g in letter('x', w)[0] for e in g for _, y in e)
+def bar_of(P): return min(max(v) - min(v) for v in ([y for e in g for _, y in e] for g in P))
+def floating(c, w):
+    side, t = side_of(w), floats.THICK[0] or bar_of(letter('H', w)[0])
+    own = (wed('~', w, lettered) if c in '~≈' else letter_(c, w))[0] if c in '÷~≈' else None; wide = letter('0', w)[1] - floats.closer(w)
+    return floats.square(c, side, t, wide, own), wide
 def raw(c, w):
     c = SAME.get(c, c)
-    if len(c) == 1 and ord(c) in LOOSE: return loose(c, w)
+    if c in floats.SQUARE: return floating(c, w)
+    P, wide = drawn_raw(c, w)
+    if c == 'Я' and 300 <= w <= 700: R, far = drawn_raw('R', w); leg = sorted(e[0] for e in R[-1]); a, z = ([q for q in leg if (q[1] > 9) == up] for up in (False, True)); P = P[:-1] + [[[(far - (z if y > 9 else a)[far - x > sum(q[0] for q in (z if y > 9 else a)) / 2][0], (z if y > 9 else a)[0][1]) for x, y in e] for e in P[-1]]]
+    if c == 'δ': r = max(x for e in P[0] for x, _ in e); P = [*P[:2], *[[[(r if abs(x - r) < 6 else x, y) for x, y in e] for e in g] for g in P[2:]]]
+    if c == 'ϗ' and w > 700:
+        (ax, ay), (bx, by) = P[1][3][0], P[1][2][0]; (x, y), (u, v) = P[2][0][0], P[2][3][0]; k, m = (by - ay) / (bx - ax), (v - y) / (u - x); at = (ay - y + m * x - k * ax) / (m - k); q = at, ay + k * (at - ax) + 1; P = [*P[:2], [[q, P[2][0][1]], P[2][1], P[2][2], [P[2][3][0], q]]]
+    if c in '€₴' and w <= 700: ys = [y for g in P for e in g for _, y in e]; b, t = min(ys), max(ys); P = [[[(x, -16 + (y - b) * 742 / (t - b)) for x, y in e] for e in g] for g in P]
+    if c == 'ß' and w <= 700: d = -16 - min(y for g in P[1:] for e in g for _, y in e); P = P[:1] + [[[(x, y + d if y < 170 else y) for x, y in e] for e in g] for g in P[1:]]
+    return (floats.settled(c, P, side_of(w), floats.THICK[0] or bar_of(letter('H', w)[0])), wide) if c in floats.ALL else (P, wide)
+def drawn_raw(c, w):
+    if len(c) == 1 and ord(c) in LOOSE or c == 'dong.bar': return loose(c, w)
     if c in LONE: P = loose(LONE[c], w)[0]; l, r = signs.size(P); side = Pen(max(w, 300)).z('44/34'); return moved(P, side - l), r - l + 2 * side
     if c in SMALL: P, wide = SMALL[c](w)
     else: P, wide = letter_(c, w); P = touched(c, P, w)
+    if c == '1': P = footed(P)
     if c in LIFTED: P = moved(P, 0, LIFTED[c])
     if c in signs.MATH and w < 900: return level(c, P, w)
     room = 0 if not c.isalnum() or c.isdigit() else ROOM.get(w, ROOM[400])[c.isupper()]; return moved(P, -room), wide - 2 * room
+FIGURES = 634, 785
+AIR, LOOSER, LEANING = 4.5, 4, 4
+def aired_by(c, w): return 0 if c in FIGURE_WIDE or w > inked(700) else AIR * (w == inked(700)) + (0 if now.text else LOOSER) + LEANING * italic.ON
+FIGURE_WIDE = {*'0123456789‒∂', 'zero.zero'}
+BREADTH, BROAD = 40, {*'023456789', 'zero.zero'}
+NEAREST = 28
+def breathed(P, by):
+    def wider(g): l, r = signs.size([g]); m, k = (l + r) / 2, 1 + 2 * by / (r - l); return [[(m + (x - m) * k, y) for x, y in e] for e in g]
+    return [wider(g) for g in P]
+def assembled(c, P, w, more, air, still):
+    out, start = [], 0
+    for piece in PIECES[c]:
+        own = letter(piece, w + more)[0]; (x, y), (u, v) = P[start][0][0], own[0][0][0]; out += moved(shaped(piece, w, more, air, still)[0], x - u - heavier(piece, own, w + more)[1] / 2, y - v); start += len(own)
+    return out
+def dotted_bold(c, P):
+    if floats.CASED.get(c, c) != '÷': return P
+    m = (min(y for g in P for e in g for _, y in e) + max(y for g in P for e in g for _, y in e)) / 2; out = P[:1]
+    for g in P[1:]: l, r, b, t = floats.size([g]); k = DOT / (t - b); y0 = t if t > m + 30 and b > m else b; out += floats.mapped([g], lambda x: (l + r) / 2 + (x - (l + r) / 2) * k, lambda y: y0 + (y - y0) * k)
+    return out
+CARRIED = {'\u0307': 'ċ', '\u0308': 'ö', '\u0323': 'ḍ'}
+def marked_bold(m, P, w, more, air, still):
+    if m not in CARRIED: return P
+    c = CARRIED[m]; k = shaped(c, w, more, air, still)[0][len(shaped(normalize('NFD', c)[0], w, more, air, still)[0]):]; return moved(k, (sum(signs.size(P)) - sum(signs.size(k))) / 2)
 def shaped(c, w, more=0, air=0, still=False):
+    c = twin(c)
+    if len(c) == 1 and marks.new(SAME.get(c, ' ')): c = SAME[c]
+    if w == inked(700) and not more and (own := approved.whole(SAME.get(c, c), now.text, italic.ON) or approved.whole(c, now.text, italic.ON)): return moved(own[0], air), own[1] + 2 * air
+    if floated(c) and not floats.THICK[0]:
+        floats.THICK[0] = bar_of(shaped('H', w, more, air, still)[0])
+        try:
+            if (base := floats.CASED.get(c, c)) in floats.SQUARE:
+                P, wide = letter(c, w + more); P = dotted_bold(c, P) if w == inked(700) else P; cell = shaped('0', w, more, air, still)[1] - floats.closer(w); return moved(P, (cell - wide) / 2), cell
+            return shaped(c, w, more, air, still)
+        finally: floats.THICK[0] = None
+    if len(c) == 1 and (wide := SPACES.get(ord(c))): return [], shaped(wide, w, more, air, still)[1] if isinstance(wide, str) else wide
+    if c in marks.DRAWN: return marks.loose(c, w + more), 0
     if c in TIED: return wed(c, w, lambda b, v: shaped(b, v, more, air, still))
     P, wide = letter(c, w + more)
-    if not wide: return P, 0
-    if still and P: flat, wide = letter(c, w); return moved(P, (sum(signs.size(flat)) - sum(signs.size(P))) / 2 + air), wide + 2 * air
+    extra = aired_by(c, w)
+    if w == inked(700) and c in PIECES: return assembled(c, P, w, more, air, still), wide and wide + 2 * (air + extra)
+    if c == '\u0323' and w == 100: (l, r), (b, t) = signs.size(P), marks.tall(P); k = 44 / (t - b); return [[[((l + r) / 2 + (x - (l + r) / 2) * k, (b + t) / 2 + (y - (b + t) / 2) * k) for x, y in e] for e in g] for g in P], 0
+    if not wide: return marked_bold(c, P, w, more, air, still) if w == inked(700) and P else P, 0
+    if w == inked(700) and P: Q, grown_ = heavier(c, P, w + more); P, wide = moved(Q, grown_ / 2), wide + grown_
+    if still and P: flat, wide = letter(c, w); return moved(P, (sum(signs.size(flat)) - sum(signs.size(P))) / 2 + air + extra), wide + 2 * (air + extra)
     if still: wide = letter(c, w)[1]
+    if P: air += extra
     return moved(P, air), wide + 2 * air

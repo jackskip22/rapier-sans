@@ -1,8 +1,9 @@
 from mono.flow import flow
+from mono.shared import CUT, LEAN
 import re
 from math import cos, sin, tan, radians, hypot
 from .rules import inked
-K, CUT, RISE, LEAN, FINE = 4 / 7, 22.2, .77, 33.3, 44 / 75
+K, RISE, FINE = 4 / 7, .77, 44 / 75
 PLAIN, BOLD = ((inked(w) - 400) / 500 for w in (400, 700))
 class now: text, flat = 0, False
 def sized(text): now.text = text
@@ -182,7 +183,7 @@ def u(s, c):
 @on('m', '907/915')
 def m(s, c):
     s.box('80/56', 0, '164/250', X)
-    arch(s, '150/222', '400/415', '284;316/380', '420.6;411/372', '284;295/314', '495/542', '317/290', '80/56')
+    arch(s, '150/222', '400/415', '284;316/380', '420.6;411/372', '284;295/314', '482.6;495/542', '317/290', '80/56')
     arch(s, '477/516', '400/406', '618;645/680', '743/665', '618;625/608', '827/859', '317/290', '420.6;411/372')
 
 @on('o', '573/648~619.5>632^21')
