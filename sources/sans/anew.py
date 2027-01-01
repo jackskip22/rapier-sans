@@ -3,9 +3,10 @@ from mono.heights import BOXES, LONG, SHORT, SLANTS, SQUARE, arrow, arrowed, box
 from mono.pictures import heart, keyed, shift
 from .icons import STAGES, U, Ink, stage
 
-ANEW = SQUARE | {*SLANTS} | {*SHORT} | BOXES | set('♥♡⇧⇪☼')
+ANEW = SQUARE | {*SLANTS} | {*SHORT} | BOXES | set('♥♡⇧⇪☼•◦')
 def anew(c): return c in ANEW or c in LONG
-WIDER = {*SLANTS} | BOXES | set('♥♡⇧⇪☼')
+WIDER = {*SLANTS} | BOXES | set('♥♡⇧⇪☼•◦')
+DOT, MIDDLE, AIR = 350, 355, 50
 BOX, LEFT, RIGHT, OPEN = 710, 60, 96, 126
 def closed(w): return 0 if w <= 409 else .3 * (w - 409) / 200 if w <= 609 else min(1, .3 + .7 * (w - 609) / 191)
 def line_of(w): v, k = stage(w, STAGES); return (78 + (126 - 78) * (w - 409) / 200 if 409 < w <= 640 else v), k
@@ -19,6 +20,10 @@ def drawn(c, w, x, head=0, stem=0):
     if c in BOXES: return boxed(c, BOX, 0, min(stem, OPEN))
     if c in '♥♡': return heart(min(v, 80 + .7 * max(0, v - 80), 125), c == '♥')
     if c in '⇧⇪': s, *key = keyed(w); return shift(s, *key, bar=c == '⇪', gap=60 - 6 * (s - 22) / 53)
+    if c in '•◦':
+        s = Ink(v / U, 1); s.disc(0, 0, DOT / 2 / U)
+        if c == '◦': s.disc(0, 0, DOT / 2 / U - min(v / U, 2.1), True)
+        return [[[(DOT / 2 + p * U, MIDDLE - q * U) for p, q in e] for e in g] for g in s.P]
     size, v = .8, min(v / U, 2.3)
     def made(size): s = Ink(v, .9 * size); sun(s); return s.P
     for _ in range(60): y = heights(made(size)); size *= 710 / U / (max(y) - min(y))

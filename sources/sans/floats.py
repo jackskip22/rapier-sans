@@ -1,12 +1,12 @@
 from math import hypot
 SQUARE = '+−=×÷±<>≤≥~≈✕≠≡'
 ARROWS, AT = '←→↑↓↔↕↖↗↘↙⇐⇒⇔↵', '@'
-DASHES, ROUND = '-‐‒–—', '•·'
+DASHES, ROUND = '-‐‒–—', '·'
 def closer(w): return {800: 62, 900: 62.5, 1000: 80.5}.get(w, 0)
 CROSS = .85
 THREE = .85
 ALL = SQUARE + DASHES + ROUND + ARROWS + AT
-NAMES = 'plus minus equal multiply divide plusminus less greater lessequal greaterequal asciitilde approxequal crossmark notequal equivalence hyphen hyphentwo figuredash endash emdash bullet periodcentered arrowleft arrowright arrowup arrowdown arrowboth arrowupdn arrownw arrowne arrowse arrowsw arrowdblleft arrowdblright arrowdblboth arrowreturn'.split()
+NAMES = 'plus minus equal multiply divide plusminus less greater lessequal greaterequal asciitilde approxequal crossmark notequal equivalence hyphen hyphentwo figuredash endash emdash periodcentered arrowleft arrowright arrowup arrowdown arrowboth arrowupdn arrownw arrowne arrowse arrowsw arrowdblleft arrowdblright arrowdblboth arrowreturn'.split()
 CASED = {f'{name}.case': c for name, c in zip(NAMES, SQUARE + DASHES + ROUND + ARROWS, strict=True)}
 LIFT = 355
 THICK = [None]

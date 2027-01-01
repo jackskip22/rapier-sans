@@ -162,12 +162,6 @@ def three(r, low): return tuple((12 + r * sin(radians(a)), 12 + low - r * cos(ra
 def star(r, inner, y): return tuple((12 + d * sin(radians(36 * i)), y - d * cos(radians(36 * i))) for i, d in enumerate((r, r * inner) * 5))
 both('■', '□', box(7), 3); both('▪', '▫', box(3.6), 2.1); both('◆', '◇', lozenge(9, 9), 2.8); both('', '◊', lozenge(5.6, 9), 2.6); both('▲', '△', three(10.2, 2.1), 2.6); on('▴', 9, 0)(lambda s: s.full(*three(5.6, 1.1))); both('★', '☆', star(10.2, .486, 13), 2.1)
 for a, b, c, d in ('▲▶▼◀', '△▷▽◁', '▴▸▾◂'): turned(b, a, 'right'); turned(c, a, 'y'); turned(d, a, 'left')
-def hung(half, x=0, y=0): return tuple((12 + (x + p) / U, 12 - (30 + y + q) / U) for p, q in ((0, half), (half, 0), (0, -half), (-half, 0)))
-@on('❖', 9, 0)
-def _(s): [s.full(*hung(154, *p)) for p in ((0, 201), (201, 0), (0, -201), (-201, 0))]
-on('⬥', 9, 0)(lambda s: s.full(*hung(250)))
-@on('⬦', 2.8, 0)
-def _(s): s.v *= .9; figure(hung(272))(s)
 on('●', 9, 0)(lambda s: s.disc(12, 12, 7.6))
 @on('○', 3.4, 0)
 def _(s): s.disc(12, 12, 7.6); s.disc(12, 12, 7.6 - s.v, True)

@@ -125,7 +125,7 @@ def joint(c, drawn, names):
     return out
 
 def titled(fb, look):
-    fb.setupNameTable(dict(copyright=f'Copyright 2026 The Rapier Sans Project Authors ({HOME})', familyName=FAMILY, styleName=look, uniqueFontIdentifier=f'{PLAIN}-{close(look)} {VERSION}', fullName=f'{FAMILY} {look}', version='Version ' + VERSION, psName=f'{PLAIN}-{close(look)}', designer='Jack Skipworth', vendorURL='https://rapier.website', licenseDescription=LICENSE, licenseInfoURL='https://openfontlicense.org'), mac=False)
+    fb.setupNameTable(dict(copyright='Copyright 2026 Jack Skipworth (https://rapier.website)', familyName=FAMILY, styleName=look, uniqueFontIdentifier=f'{PLAIN}-{close(look)} {VERSION}', fullName=f'{FAMILY} {look}', version='Version ' + VERSION, psName=f'{PLAIN}-{close(look)}', designer='Jack Skipworth', vendorURL='https://rapier.website', licenseDescription=LICENSE, licenseInfoURL='https://openfontlicense.org'), mac=False)
 
 def anchored(c): return not made_(c) and c != '\u0374' and (c == '◌' or c.isalpha() and (ord(c) < 0x250 or 0x370 <= ord(c) < 0x530) and len(normalize('NFD', c)) == 1 and c not in 'ªº')
 def standing(at, names): return at | {c: at[b[0]] for c in names if c > 'Ḁ' and len(b := normalize('NFD', c)) == 2 and b[1] in FEET and b[0] in at}
@@ -316,7 +316,7 @@ def styles(font, weights):
 def listed(data, to):
     font = TTFont(BytesIO(data), recalcTimestamp=False); known = {w: n for w, n in WEIGHTS.items() if w <= 900}
     font['fvar'].instances = font['fvar'].instances[:len(known)]; styles(font, known); kept = {i for s in font['fvar'].instances for i in (s.subfamilyNameID, s.postscriptNameID)} | {a.axisNameID for a in font['fvar'].axes}; table = font['STAT'].table; kept |= {v.ValueNameID for v in table.AxisValueArray.AxisValue} | {a.AxisNameID for a in table.DesignAxisRecord.Axis} | spoken(font)
-    font['name'].names = [n for n in font['name'].names if n.nameID < 256 or n.nameID in kept]; font.save(to)
+    font['name'].names = [n for n in font['name'].names if n.nameID < 256 or n.nameID in kept]; font['name'].setName(f'Copyright 2026 The Rapier Sans Project Authors ({HOME})', 0, 3, 1, 0x409); font.save(to)
 
 def joints(points, ends, flags):
     out, start = set(), 0

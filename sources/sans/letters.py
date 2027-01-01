@@ -767,6 +767,7 @@ def shaped(c, w, more=0, air=0, still=False):
         if base in BOXES:
             met = sorted(a[0] + (b[0] - a[0]) * (100 - a[1]) / (b[1] - a[1]) for g in own('H') for e in g for a, b in [(e[0], e[-1])] if (a[1] - 100) * (b[1] - 100) < 0)
             return moved(anew.drawn(base, w, x, stem=met[1] - met[0]), anew.LEFT + air), anew.LEFT + anew.BOX + anew.RIGHT + 2 * air
+        if base in '•◦': return moved(anew.drawn(base, w, x), anew.AIR + air), anew.DOT + 2 * (anew.AIR + air)
         Q = anew.drawn(base, w + more, x, barred(own('e')) if arrowed(base) else 0)
         if base in SLANTS:
             P, wide = shaped('→', w, more, air, still); l, r, *_ = floats.size(P); a, b, *_ = floats.size(Q); return moved(Q, l - a, lift), wide - (r - l) + b - a
