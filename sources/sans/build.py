@@ -41,6 +41,7 @@ from . import floats
 from .letters import side_of, aired_by, BARE, EXTRA, PIECES, letter, placed as spots, shaped
 from .widths import HELD
 from .feet import buried
+from .anew import WIDER as WIDENED
 from .rules import SPACES, inked, WIDE_AIR, PACE, BETWEEN, EDGES, EM, EMPTY, FAMILY, GRADES, LARGE, LINE, LOOSE, MASTERS, NEAR, SIZES, SMALL, SPARE, STRIKE, TALL, TEXT, UNDER, VERSION, WEIGHTS, WIDER, characters, earlier
 
 marks.UNDER += ''.join(BELOW)
@@ -275,7 +276,7 @@ def held_widths(font, file, weights=((800, 700, 900), (900, 800, 950), (950, 900
         for weight, before, after in weights:
             want = {k: v for f in (file.replace('-latin', '-more'), file) for k, v in held['sets'][held['files'][f'{f} {weight} {size} 0']].items()}; at = {'wght': norm('wght', weight), 'opsz': norm('opsz', size)}; off = {}
             for code, name in cmap.items():
-                if str(code) not in want or chr(code) in floats.ALL: continue
+                if str(code) not in want or chr(code) in floats.ALL or chr(code) in WIDENED: continue
                 data, row = mapping[name] >> 16, mapping[name] & 0xFFFF; var = store.VarData[data]; sum_ = sum(near(store.VarRegionList.Region[i], at) * d for i, d in zip(var.VarRegionIndex, var.Item[row]))
                 gap = want[str(code)] - font['hmtx'][name][0] - int(copysign(floor(abs(sum_) + .5), sum_))
                 if gap: off[name] = gap

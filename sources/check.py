@@ -19,7 +19,7 @@ sys.path[:0] = [str(here), str(Path(sys.argv[1]) / 'sources')]
 from mono.laws import apart as differ, shape, thin
 from mono.letters import draw
 from mono.build import joined as close, styled
-from sans import approved, floats, built, italic, ringed, marks as marks_, widths
+from sans import anew, approved, floats, built, italic, ringed, marks as marks_, widths
 from sans.build import edge, worn, CUTS, SPANS, PARTS, held, paced, spoken as said
 from sans.pen import CUT as SLOPE, LEAN, RISE, sized
 from sans.world import G, SAME, script, thick
@@ -35,7 +35,7 @@ from sans.rules import SPACES, EMPTY, LINES, NEAR, earlier, LINE, LOOSE, MASTERS
 NAMES, MASTERS, FIRST = (100, 300, 400, 700), tuple(map(inked, MASTERS)), tuple(map(inked, (100, 300, 400, 700)))
 SIGNS = [chr(c) for c in characters() if c not in EMPTY]
 CUT = [c for c in SIGNS if c in SHARED and c not in floats.ALL and c not in SMALL and c not in GROWN and ord(c) not in LOOSE and c not in '-!¡£€₴≤≥·¨∶∴∵' and not c.isdigit()]
-SETTLED = {(False, 100): 'eb13b2703b129040', (False, 300): 'ef7e164194d1f9a3', (False, 400): '3a0b671bf581e523', (False, 700): '10ec545c1ee06f84', (True, 100): 'cc47e7d5ed7c1af7', (True, 300): 'f66443bc70bb6eec', (True, 400): 'af5dca194ae2f1f7', (True, 700): '782bb3cd92b21e11'}
+SETTLED = {(False, 100): '244d75f9f0a2be9b', (False, 300): '6213a609394e660c', (False, 400): '17c8eb0b74c0705b', (False, 700): 'ec2ea4a5bff767e1', (True, 100): '86e47641c7b6b1f0', (True, 300): 'dfd74b63faea6f74', (True, 400): '7145df0227bf66cd', (True, 700): 'e872c59f879eca11'}
 def digest(w):
     look = sha256()
     for c in [c for c in [*SIGNS, *EXTRA] if normalize('NFD', SAME.get(c, c))[0] not in 'cC' and not (italic.ON and italic.leans(c) and (made(c) or hidden(SAME.get(c, c))))]: P, wide = bent(SAME.get(c, c), w); look.update(f'{c}{wide:.2f}{[[[(f"{x + 1e-7:.2f}", f"{y + 1e-7:.2f}") for x, y in e] for e in g] for g in P]}'.encode())
@@ -360,9 +360,11 @@ def decided(path):
         air = edge(700, 14 if size == 'text' else 72, 0)[1]; kept = {c: (P, (wide - cell - grown) / 2 if wide else 0, wide or cell) for c, (P, grown, cell, wide) in approved.bold()[slope + size].items()} | {c: (P, air, wide + 2 * air) for c, (P, wide) in approved.bold()['whole ' + slope + size].items()}
         for c, (P, to, wide) in kept.items():
             name = cmap.get(ord(c)) if len(c) == 1 else c; where = f'{path.name}: Bold is decided, and {c} at {size} size'
+            if c == '↝': continue
             if name not in font.getGlyphOrder(): out.append(f'{where} is missing'); continue
-            if abs(shapes[name].width - 2 * wide) > 1.01: out.append(f'{where} is {shapes[name].width / 2:.1f} wide, not {wide:.1f}')
-            if not P: continue
+            new = anew.anew(floats.CASED.get(c, c) if c not in anew.LONG else c)
+            if not (new and floats.CASED.get(c, c) in anew.WIDER) and abs(shapes[name].width - 2 * wide) > 1.01: out.append(f'{where} is {shapes[name].width / 2:.1f} wide, not {wide:.1f}')
+            if not P or new: continue
             own, got = solid([fine([[(2 * (x + to), 2 * y) for x, y in e] for e in g]) for g in P]), solid([fine(g) for g in built.contours(shapes, name)])
             if got.difference(own.buffer(3)).area + own.difference(got.buffer(3)).area > 100: out.append(f'{where} has another outline, {own.hausdorff_distance(got) / 2:.1f} off')
         out += gaps(font, path, size, at, slope != '')
@@ -380,8 +382,22 @@ def gaps(font, path, size, at, leaning):
         if abs(wide - gap(a + b, False)[1] - 2 * k) > 1.01: out.append(f'{path.name}: Bold is decided, and the gap of {a}{b} at {size} size is {(wide - gap(a + b, False)[1]) / 2:.0f}, not {k}')
     return out
 def heavy(w):
-    wide = lambda g: (lambda xs: (min(xs), max(xs)))([x for e in g for x, _ in e]); outer, inner = map(wide, letter('☐', w)[0]); a, b = across(letter('l', w)[0], 300, 400); pen = inner[0] - outer[0]
-    return [f'the box is not as heavy as the text at {w}, {pen:.0f} for {b - a:.0f}'] if w <= 700 and not .85 < pen / (b - a) < 1.15 else []
+    wide = lambda g: (lambda xs: (min(xs), max(xs)))([x for e in g for x, _ in e]); outer, inner = map(wide, shaped('☐', w)[0]); posts = sorted(p[0] + (q[0] - p[0]) * (100 - p[1]) / (q[1] - p[1]) for g in shaped('H', w)[0] for e in g for p, q in [(e[0], e[-1])] if (p[1] - 100) * (q[1] - 100) < 0); pen, stem = inner[0] - outer[0], posts[1] - posts[0]
+    return [f'the box is not as heavy as the text at {w}, {pen:.0f} for {stem:.0f}'] if w <= 700 and not .95 < pen / min(stem, anew.OPEN) < 1.05 else []
+def placed_signs(path):
+    from fontTools.pens.boundsPen import BoundsPen
+    from mono.heights import BOXES, SLANTS, one_head
+    font = TTFont(path); cmap, k, out = font.getBestCmap(), font['head'].unitsPerEm / 1000, []; axes = {a.axisTag for a in font['fvar'].axes} if 'fvar' in font else ()
+    for at in [{t: v for t, v in (('wght', w), ('opsz', o), ('GRAD', 0)) if t in axes} for w in WEIGHTS for o in (8, 14, 72)] if axes else [None]:
+        shapes = font.getGlyphSet(location=at); where = f'{path.name}{" at %g %g" % (at["wght"], at.get("opsz", 14)) if at else ""}'
+        def ends(c): pen = BoundsPen(shapes); shapes[cmap[ord(c)]].draw(pen); return pen.bounds[1] / k, pen.bounds[3] / k
+        x = ends('x')[1]
+        for signs, high in (({*SLANTS} | {*'→←'}, x), (BOXES | {*'⇧⇪☼'}, 710), ({*'♥♡'}, 720)):
+            for c in signs:
+                low, top = ends(c)
+                if abs(low) > 1.5 or abs(top - high) > 1.5: out.append(f'{where}: {c} runs from {low:.1f} to {top:.1f}, not from 0 to {high:.0f}')
+        out += [f'{where}: {fault}' for fault in one_head(shapes, cmap, k, 3 if at and at['wght'] > 900 and at.get('opsz') == 8 else 1.5)]
+    return out
 def sisters():
     from mono import tied
     out = []
@@ -407,7 +423,7 @@ def strokes(w):
     return out
 FONTS = 'google', 'otf', 'ttf', 'variable', 'webfonts', 'korean', 'japanese'
 if __name__ == '__main__':
-    with Pool() as pool: faults = named() + sisters() + switched() + parts() + faces() + sum(pool.map(sane, sorted(p for k in FONTS for p in (here.parent / 'fonts' / k).glob('*'))), []) + sum(pool.map(unsaid, sorted(p for k in FONTS for p in (here.parent / 'fonts' / k).glob('*'))), []) + widths.moved(here.parent / 'fonts') + sum(pool.map(rising, sorted(p for k in ('ttf', 'otf', 'variable', 'webfonts') for p in (here.parent / 'fonts' / k).glob('*'))), []) + sum(pool.starmap(built.bent, [(here.parent / 'fonts', s, i) for s in built.WEIGHTS for i in (False, True)], 1), []) + sum(pool.starmap(built.faults, [(here.parent / 'fonts', s, i) for s in ('Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold') for i in (False, True)], 1), []) + sum(pool.map(decided, [p for k in ('ttf', 'variable') for p in sorted((here.parent / 'fonts' / k).glob('*.ttf')) if k == 'variable' or p.stem in ('RapierSans-Bold', 'RapierSans-BoldItalic')], 1), []) + sum(pool.starmap(built.hanging, [(here.parent / 'fonts', s) for s in built.WEIGHTS], 1), []) + sum(pool.map(points, [*SIGNS, *EXTRA], 8) + pool.map(heavy, MASTERS, 1) + pool.map(shared, CUT, 8) + pool.map(touching, MASTERS, 1) + pool.map(even_line, (300, 400, 600, 700), 1) + [kinship(), standing(), system()] + pool.map(dotsize, [inked(w) for w in MASTERS], 1) + pool.map(strokes, MASTERS, 1) + pool.map(parallel, WRITTEN, 4) + pool.map(steps, [c for c in WRITTEN if c not in MEANT], 4) + pool.map(flush, (800, *LINES), 1) + pool.map(halfway, [*SIGNS, *EXTRA], 8) + pool.map(blocks, LINES, 1) + pool.map(courses, LINES, 1) + pool.map(cells, MASTERS, 1) + pool.map(spaced, MASTERS, 1) + pool.map(floating, MASTERS, 1) + pool.map(bold, 'HInhETL', 1) + pool.map(settled, NAMES, 1) + pool.map(whole, WRITTEN, 4) + pool.map(slim, WRITTEN, 4) + pool.map(untapered, [(c, w) for c in ROUND for w in (400, inked(700))], 4) + pool.map(touching_small, (400, inked(700)), 1) + pool.map(lines, ULTRA, 8) + pool.map(bright, SHARP, 4) + pool.map(seams, [(k, w, size) for k in (False, True) for w in range(100, 1001, 50) for size in (8, 14, 20, 32)], 1) + pool.map(finished, [close(styled(n, k)) for n in WEIGHTS.values() for k in (False, True)], 1), [])
+    with Pool() as pool: faults = named() + sisters() + switched() + parts() + faces() + sum(pool.map(sane, sorted(p for k in FONTS for p in (here.parent / 'fonts' / k).glob('*'))), []) + sum(pool.map(unsaid, sorted(p for k in FONTS for p in (here.parent / 'fonts' / k).glob('*'))), []) + widths.moved(here.parent / 'fonts') + sum(pool.map(rising, sorted(p for k in ('ttf', 'otf', 'variable', 'webfonts') for p in (here.parent / 'fonts' / k).glob('*'))), []) + sum(pool.starmap(built.bent, [(here.parent / 'fonts', s, i) for s in built.WEIGHTS for i in (False, True)], 1), []) + sum(pool.starmap(built.faults, [(here.parent / 'fonts', s, i) for s in ('Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold') for i in (False, True)], 1), []) + sum(pool.map(placed_signs, [p for k in ('ttf', 'otf', 'variable') for p in sorted((here.parent / 'fonts' / k).glob('*'))], 1), []) + sum(pool.map(decided, [p for k in ('ttf', 'variable') for p in sorted((here.parent / 'fonts' / k).glob('*.ttf')) if k == 'variable' or p.stem in ('RapierSans-Bold', 'RapierSans-BoldItalic')], 1), []) + sum(pool.starmap(built.hanging, [(here.parent / 'fonts', s) for s in built.WEIGHTS], 1), []) + sum(pool.map(points, [*SIGNS, *EXTRA], 8) + pool.map(heavy, MASTERS, 1) + pool.map(shared, CUT, 8) + pool.map(touching, MASTERS, 1) + pool.map(even_line, (300, 400, 600, 700), 1) + [kinship(), standing(), system()] + pool.map(dotsize, [inked(w) for w in MASTERS], 1) + pool.map(strokes, MASTERS, 1) + pool.map(parallel, WRITTEN, 4) + pool.map(steps, [c for c in WRITTEN if c not in MEANT], 4) + pool.map(flush, (800, *LINES), 1) + pool.map(halfway, [*SIGNS, *EXTRA], 8) + pool.map(blocks, LINES, 1) + pool.map(courses, LINES, 1) + pool.map(cells, MASTERS, 1) + pool.map(spaced, MASTERS, 1) + pool.map(floating, MASTERS, 1) + pool.map(bold, 'HInhETL', 1) + pool.map(settled, NAMES, 1) + pool.map(whole, WRITTEN, 4) + pool.map(slim, WRITTEN, 4) + pool.map(untapered, [(c, w) for c in ROUND for w in (400, inked(700))], 4) + pool.map(touching_small, (400, inked(700)), 1) + pool.map(lines, ULTRA, 8) + pool.map(bright, SHARP, 4) + pool.map(seams, [(k, w, size) for k in (False, True) for w in range(100, 1001, 50) for size in (8, 14, 20, 32)], 1) + pool.map(finished, [close(styled(n, k)) for n in WEIGHTS.values() for k in (False, True)], 1), [])
     with Pool(initializer=italic.use, initargs=(True,)) as pool: faults += sum(pool.map(points, [*SIGNS, *EXTRA], 8) + pool.map(touching, MASTERS, 1) + pool.map(dark, [w for w in MASTERS if w != 800], 1) + pool.map(strokes, MASTERS, 1) + pool.map(settled, NAMES, 1) + pool.map(whole, WRITTEN, 4) + pool.map(slim, WRITTEN, 4) + pool.map(touching_small, (400, inked(700)), 1) + pool.map(figures, '0123456789ABCDEFGHIJKLMNOPQRSTUVXZБГДЖИЛПУФЦЧШЭЮЯΓΔΘΛΞΠΣΦΨΩ', 2), [])
     print(*faults, sep='\n') if faults else print(f'{len(characters())} characters, {len(CUT)} shared with Gothic Web Mono, {len(ACCENTED)} with an accent, {len(SAME)} by reference, nothing touches')
     sys.exit(bool(faults))

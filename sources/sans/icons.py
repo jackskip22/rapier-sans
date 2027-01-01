@@ -1,3 +1,4 @@
+from mono.heights import SHORT
 from math import acos, asin, cos, degrees, hypot, pi, radians, sin, tan
 
 U = 710 / 18
@@ -93,7 +94,7 @@ def cross(s, r, x=12, v=None):
 def more(s): return max(0, s.v - RIGHT)
 
 on('→', wide=.7)(lambda s: s.arrow((5, 12), (19, 12)))
-turned('←', '→', 'x'); turned('↑', '→', 'left', 0); turned('↓', '→', 'right', 0)
+turned('←', '→', 'x'); turned('↑', '→', 'left', 0); turned('↓', '→', 'right', 0); SIGNS |= {c: SIGNS[of] for c, of in SHORT.items()}
 @on('↔', wide=.7)
 def _(s): s.line((2, 12), (22, 12), ends=(0, 0)); s.head(22, 12, 'r', 4); s.head(2, 12, 'l', 4)
 turned('↕', '↔', 'left', 0)
@@ -107,8 +108,6 @@ def _(s): [s.line((3, y), (18, y), ends=(1, 0)) for y in (9 - .3 * more(s), 15 +
 turned('⇐', '⇒', 'x')
 @on('⇔', 3.4, .7)
 def _(s): [s.line((4, y), (20, y), ends=(0, 0)) for y in (9 - .3 * more(s), 15 + .3 * more(s))]; s.head(23, 12, 'r', 8); s.head(1, 12, 'l', 8)
-@on('↝', 3.6, .7)
-def _(s): s.trace([tuple(s.at(*p) for p in e) for e in (((1.6, 13.8), (3.2, 9.3), (5.8, 8.9), (7.8, 12)), ((7.8, 12), (9.1, 14), (10.9, 14.7), (12.4, 13.6)), ((12.4, 13.6), (13.8, 12.6), (14.7, 12), (16, 12)), ((16, 12), (21, 12)))]); s.head(21, 12, 'r', 5)
 on('↪', 4, .7)(lambda s: s.arrow((13, 20), (4, 20), (4, 9), (20, 9), arm=5, bend=5.5))
 turned('↩', '↪', 'x')
 on('↳', 4, .7)(lambda s: s.arrow((4, 4), (4, 15), (20, 15), arm=5, bend=4))
@@ -163,6 +162,12 @@ def three(r, low): return tuple((12 + r * sin(radians(a)), 12 + low - r * cos(ra
 def star(r, inner, y): return tuple((12 + d * sin(radians(36 * i)), y - d * cos(radians(36 * i))) for i, d in enumerate((r, r * inner) * 5))
 both('■', '□', box(7), 3); both('▪', '▫', box(3.6), 2.1); both('◆', '◇', lozenge(9, 9), 2.8); both('', '◊', lozenge(5.6, 9), 2.6); both('▲', '△', three(10.2, 2.1), 2.6); on('▴', 9, 0)(lambda s: s.full(*three(5.6, 1.1))); both('★', '☆', star(10.2, .486, 13), 2.1)
 for a, b, c, d in ('▲▶▼◀', '△▷▽◁', '▴▸▾◂'): turned(b, a, 'right'); turned(c, a, 'y'); turned(d, a, 'left')
+def hung(half, x=0, y=0): return tuple((12 + (x + p) / U, 12 - (30 + y + q) / U) for p, q in ((0, half), (half, 0), (0, -half), (-half, 0)))
+@on('❖', 9, 0)
+def _(s): [s.full(*hung(154, *p)) for p in ((0, 201), (201, 0), (0, -201), (-201, 0))]
+on('⬥', 9, 0)(lambda s: s.full(*hung(250)))
+@on('⬦', 2.8, 0)
+def _(s): s.v *= .9; figure(hung(272))(s)
 on('●', 9, 0)(lambda s: s.disc(12, 12, 7.6))
 @on('○', 3.4, 0)
 def _(s): s.disc(12, 12, 7.6); s.disc(12, 12, 7.6 - s.v, True)

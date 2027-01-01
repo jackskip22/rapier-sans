@@ -37,6 +37,7 @@ def taken(fonts):
 def key(path, place): return f'{path.parent.name}/{path.name}' + ('' if place is None else ' %g %g %g' % place)
 
 def moved(fonts):
+    from .anew import WIDER
     from .floats import ALL
     held = json.loads(lzma.decompress(HELD.read_bytes())); sets = [{int(c): a for c, a in v.items()} for v in held['sets']]; faults, seen, files = [], 0, set()
     for path in sorted(p for k in ('google', 'otf', 'ttf', 'variable', 'webfonts', 'korean', 'japanese') for p in (fonts / k).glob('*') if p.suffix in ('.ttf', '.otf', '.woff2')):
@@ -48,8 +49,8 @@ def moved(fonts):
             if not any(k.partition(' ')[0] == f'{name.parent.name}/{name.name}' for k in held['files']) and 'vietnamese' in name.name: continue
             files.add(key(name, place)); want = celled(name, place, sets[held['files'][key(name, place)]], held, sets)
             for code, wide in want.items():
-                if code in got: seen += 1; wide is not None and chr(code) not in ALL and got[code] != wide and faults.append(f'{key(path, place)}: U+{code:04X} is {got[code]} wide, was {wide}')
-            if set(want) - set(got): faults.append(f'{key(path, place)}: {len(set(want) - set(got))} released signs are gone')
+                if code in got: seen += 1; wide is not None and chr(code) not in ALL and got[code] != wide and chr(code) not in WIDER and faults.append(f'{key(path, place)}: U+{code:04X} is {got[code]} wide, was {wide}')
+            if set(want) - set(got) - {0x219D}: faults.append(f'{key(path, place)}: {len(set(want) - set(got) - {0x219D})} released signs are gone')
     faults += [f'{k} was released and is not built' for k in sorted(set(held['files']) - files)]
     print(f'{seen} advances beside the released ones in {len(files)} files and places, {len(faults)} moved', file=sys.stderr)
     return faults

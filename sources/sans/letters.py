@@ -5,8 +5,9 @@ from mono.needs import PARTED, RAISED, SUNK
 from mono.lean import FLOOR, STEP, circle, leaned
 from mono.laws import shape
 from mono import shared as common
+from mono.heights import BOXES, LONG, SHORT, SLANTS, arrowed, barred
 from shapely.geometry import LineString
-from . import approved, black, italic, light, shapes, signs, stroke, swing, thin, floats
+from . import anew, approved, black, italic, light, shapes, signs, stroke, swing, thin, floats
 from .pen import G, K, LEAN, RISE, Pen, angle, now, sized
 from .world import SAME
 from . import marks, ringed
@@ -756,9 +757,23 @@ CARRIED = {'\u0307': 'ċ', '\u0308': 'ö', '\u0323': 'ḍ'}
 def marked_bold(m, P, w, more, air, still):
     if m not in CARRIED: return P
     c = CARRIED[m]; k = shaped(c, w, more, air, still)[0][len(shaped(normalize('NFD', c)[0], w, more, air, still)[0]):]; return moved(k, (sum(signs.size(P)) - sum(signs.size(k))) / 2)
+RELEASED = [False]
 def shaped(c, w, more=0, air=0, still=False):
     c = twin(c)
     if len(c) == 1 and marks.new(SAME.get(c, ' ')): c = SAME[c]
+    base = c if c in LONG else floats.CASED.get(c, c)
+    if not RELEASED[0] and anew.anew(base):
+        x = side_of(w); own = lambda a: shaped(a, w, more, air, still)[0]; lift = floats.LIFT - x / 2 if c != base else 0
+        if base in BOXES:
+            met = sorted(a[0] + (b[0] - a[0]) * (100 - a[1]) / (b[1] - a[1]) for g in own('H') for e in g for a, b in [(e[0], e[-1])] if (a[1] - 100) * (b[1] - 100) < 0)
+            return moved(anew.drawn(base, w, x, stem=met[1] - met[0]), anew.LEFT + air), anew.LEFT + anew.BOX + anew.RIGHT + 2 * air
+        Q = anew.drawn(base, w + more, x, barred(own('e')) if arrowed(base) else 0)
+        if base in SLANTS:
+            P, wide = shaped('→', w, more, air, still); l, r, *_ = floats.size(P); a, b, *_ = floats.size(Q); return moved(Q, l - a, lift), wide - (r - l) + b - a
+        RELEASED[0] = True
+        try: P, wide = shaped({**SHORT, **LONG}.get(base, base), w, more, air, still)
+        finally: RELEASED[0] = False
+        l, r, *_ = floats.size(P); a, b, *_ = floats.size(Q); room = max(0, b - a + 40 - wide) if base in anew.WIDER else 0; return moved(Q, (l + r - a - b + room) / 2, lift), wide + room
     if w == inked(700) and not more and (own := approved.whole(SAME.get(c, c), now.text, italic.ON) or approved.whole(c, now.text, italic.ON)): return moved(own[0], air), own[1] + 2 * air
     if floated(c) and not floats.THICK[0]:
         floats.THICK[0] = bar_of(shaped('H', w, more, air, still)[0])

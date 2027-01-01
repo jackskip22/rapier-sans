@@ -1,7 +1,7 @@
 from mono.rules import BIG, EM, EMPTY as EMPTIED, LINE, LOOSE, RANGES, SPARE, STRIKE, TALL, UNDER, characters as signs
 from mono.world import script
 
-FAMILY, VERSION = 'Rapier Sans', '1.200'
+FAMILY, VERSION = 'Rapier Sans', '1.201'
 WEIGHTS = {100: 'Thin', 200: 'ExtraLight', 300: 'Light', 400: 'Regular', 500: 'Medium', 600: 'SemiBold', 700: 'Bold', 800: 'ExtraBold', 900: 'Black', 950: 'ExtraBlack', 1000: 'UltraBlack'}
 MASTERS = 100, 300, 400, 700, 800, 900, 1000
 OPEN = {880: (502, 740, 1.439), 900: (621.4, 830, 1.47), 1000: (709.1, 960, 2)}
